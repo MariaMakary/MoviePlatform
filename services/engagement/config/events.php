@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'outbox' => true,
+
     'queue' => 'engagement.events',
 
     'bindings' => [

@@ -5,23 +5,21 @@ namespace Tests;
 use App\Integration\Handlers\AnalyzeReviewHandler;
 use App\Models\SentimentResult;
 use Firebase\JWT\JWT;
-use Illuminate\Database\DatabaseTransactionsManager;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Laravel\Lumen\Testing\DatabaseTransactions;
 use MoviePlatform\Common\Integration\EventConsumer;
 use MoviePlatform\Common\Integration\RabbitMqConnection;
-use PhpAmqpLib\Channel\AMQPChannel;
+use MoviePlatform\Common\Testing\InteractsWithOutbox;
 use PhpAmqpLib\Message\AMQPMessage;
 
 class SentimentTest extends TestCase
 {
     use DatabaseTransactions;
+    use InteractsWithOutbox;
 
     private const REVIEW = '0193a7d1-6666-7aaa-8bbb-000000000400';
-
-    private array $published = [];
 
     private bool $azureDown = false;
 
@@ -37,22 +35,7 @@ class SentimentTest extends TestCase
             'services.azure_language.endpoint' => 'https://kaia-test.cognitiveservices.azure.com',
         ]);
 
-        DB::connection()->setTransactionManager(new class extends DatabaseTransactionsManager
-        {
-            public function afterCommitCallbacksShouldBeExecuted($level)
-            {
-                return $level <= 1;
-            }
-        });
-
-        $channel = $this->createMock(AMQPChannel::class);
-        $channel->method('basic_publish')->willReturnCallback(function (AMQPMessage $message, string $exchange, string $routingKey) {
-            $this->published[] = [$routingKey, json_decode($message->getBody(), true)['data'] ?? null, DB::transactionLevel()];
-        });
-        $rabbitMq = $this->createMock(RabbitMqConnection::class);
-        $rabbitMq->method('channel')->willReturn($channel);
-        $rabbitMq->method('exchange')->willReturn('movieplatform.events');
-        $this->app->instance(RabbitMqConnection::class, $rabbitMq);
+        $this->emptyOutbox();
 
         Http::fake(['kaia-test.cognitiveservices.azure.com/*' => function () {
             if ($this->azureDown) {
@@ -84,7 +67,10 @@ class SentimentTest extends TestCase
 
     private function analyzed(): array
     {
-        return array_values(array_filter($this->published, fn ($sent) => $sent[0] === 'review.analyzed'));
+        return array_values(array_map(
+            fn (array $sent) => [$sent[0], $sent[1]['data']],
+            array_filter($this->outboxEvents(), fn (array $sent) => $sent[0] === 'review.analyzed'),
+        ));
     }
 
     private function token(string $role): array
@@ -137,7 +123,7 @@ class SentimentTest extends TestCase
         $this->assertContains('review.updated', config('events.bindings'));
     }
 
-    public function test_a_new_review_is_analyzed_and_review_analyzed_is_published_after_commit(): void
+    public function test_a_new_review_is_analyzed_and_review_analyzed_is_queued_with_it(): void
     {
         $this->deliver('ReviewCreated', 'Loved the ending, the soundtrack is amazing.');
 
@@ -146,8 +132,8 @@ class SentimentTest extends TestCase
         $this->assertSame(0.94, $result->score);
         Http::assertSent(fn ($request) => $request['analysisInput']['documents'][0]['text'] === 'Loved the ending, the soundtrack is amazing.');
 
-        $this->assertSame([['review.analyzed', ['review_id' => self::REVIEW, 'label' => 'positive', 'score' => 0.94], 1]], $this->analyzed(),
-            'Published once, with the agreed payload, only after the consumer transaction committed (back to the test level 1).');
+        $this->assertSame([['review.analyzed', ['review_id' => self::REVIEW, 'label' => 'positive', 'score' => 0.94]]], $this->analyzed(),
+            'Queued once in the outbox, with the agreed payload.');
     }
 
     public function test_an_edited_review_is_analyzed_again_and_keeps_one_row(): void

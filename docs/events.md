@@ -12,6 +12,7 @@ exactly these fields.
   `<service>.events.dlq`. The service declares the exchange, both queues and its bindings **in code when its
   `events:consume` worker starts**, from its `config/events.php`. Declaring something that already exists does nothing.
 - Only **engagement, social, intelligence and notification** consume events. Identity and Catalog only publish.
+  Every publisher writes its events to its `outbox` table first; its `events:relay` worker sends them (section 3).
 
 | Queue | Bound routing keys |
 |---|---|
@@ -39,18 +40,31 @@ Every message has the same envelope. Only `data` changes per event.
 | Field | Type | Content |
 |---|---|---|
 | `event` | string | The event name in PascalCase |
-| `id` | uuid | Unique per message; consumers use it to skip duplicates |
-| `occurred_at` | ISO-8601 UTC | When it happened |
+| `id` | uuid | Unique per event: the id of its `outbox` row, so a row sent twice has the same id and consumers skip the copy |
+| `occurred_at` | ISO-8601 UTC | When it happened (the outbox row's `created_at`, not when the relay sent it) |
 | `data` | object | The event's fields below |
 
 Message properties: persistent (`delivery_mode` 2), `content_type: application/json`, `message_id` = the envelope `id`.
 
 ## 3. Rules
 
-**Publishing**
+**Publishing: the outbox (task 1319)**
 
-- Publish **after the database transaction commits**, never inside it: an event must never describe data that was
-  rolled back.
+- A service never calls RabbitMQ in a request. It writes the event into its own `outbox` table **in the same
+  database transaction as its data**, with `Outbox::add($routingKey, $data)` (`packages/common`): both are saved or
+  neither is, so an event never describes data that was rolled back, and RabbitMQ being down never fails a request or
+  loses an event. `Outbox::add()` outside a transaction throws.
+- The `events:relay` worker (from the service's `composer run dev`, next to `events:consume`; never a Docker
+  container) sends the waiting rows **in the order they were written**, waits for RabbitMQ to confirm each one, then
+  sets its `published_at`. When RabbitMQ is down it keeps the rows, notes `attempts` and `last_error`, and tries again
+  every 5 seconds; the events go out as soon as RabbitMQ is back. Published rows are deleted after **7 days**.
+- A crash between sending and saving `published_at` sends the row again: same envelope `id`, so consumers skip it
+  (`processed_events`). Delivery is at least once, never zero.
+- `outbox` (one per publishing service: identity, catalog, engagement, social, intelligence): `id` uuid (the event id),
+  `position` bigint identity (the order), `routing_key` varchar(100), `payload` json (the event's `data`, kept as
+  written: `json`, not `jsonb`, which would reorder the keys), `created_at`, `published_at` null until sent,
+  `attempts`, `last_error`. The migration comes from `packages/common` for every service with `'outbox' => true` in
+  its `config/events.php`.
 - Send the ids consumers need plus the few values they would otherwise have to ask for (e.g. a name for a
   notification text). Not whole records.
 - All ids are **UUID strings**. `user_id` = Identity `users.id`, `movie_id` = Catalog `movies.id` (never `tmdb_id`).

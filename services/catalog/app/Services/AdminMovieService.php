@@ -7,13 +7,13 @@ use App\Models\Movie;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use MoviePlatform\Common\Integration\EventPublisher;
+use MoviePlatform\Common\Integration\Outbox;
 
 class AdminMovieService
 {
     public const PER_PAGE = 20;
 
-    public function __construct(private MovieSyncService $sync, private EventPublisher $events) {}
+    public function __construct(private MovieSyncService $sync, private Outbox $outbox) {}
 
     public function list(?string $query, int $page): LengthAwarePaginator
     {
@@ -48,9 +48,10 @@ class AdminMovieService
 
     public function delete(string $id): void
     {
-        DB::transaction(fn () => $this->find($id)->delete());
-
-        $this->events->publish(MovieDeleted::ROUTING_KEY, MovieDeleted::data(strtolower($id)));
+        DB::transaction(function () use ($id) {
+            $this->find($id)->delete();
+            $this->outbox->add(MovieDeleted::ROUTING_KEY, MovieDeleted::data(strtolower($id)));
+        });
     }
 
     public function import(int $tmdbId): Movie

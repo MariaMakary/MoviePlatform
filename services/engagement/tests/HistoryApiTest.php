@@ -9,13 +9,12 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Lumen\Testing\DatabaseTransactions;
-use MoviePlatform\Common\Integration\RabbitMqConnection;
-use PhpAmqpLib\Channel\AMQPChannel;
-use PhpAmqpLib\Message\AMQPMessage;
+use MoviePlatform\Common\Testing\InteractsWithOutbox;
 
 class HistoryApiTest extends TestCase
 {
     use DatabaseTransactions;
+    use InteractsWithOutbox;
 
     private const ME = '0193a7c0-1111-7aaa-8bbb-000000000001';
 
@@ -25,23 +24,13 @@ class HistoryApiTest extends TestCase
 
     private const OTHER_MOVIE = '0193a7c1-3333-7aaa-8bbb-000000000200';
 
-    private array $published = [];
-
     protected function setUp(): void
     {
         parent::setUp();
 
         config(['jwt.public_key_path' => base_path('tests/Fixtures/jwt/test-public.pem')]);
 
-        $channel = $this->createMock(AMQPChannel::class);
-        $channel->method('basic_publish')->willReturnCallback(function (AMQPMessage $message, string $exchange, string $routingKey) {
-            $this->published[] = [$routingKey, json_decode($message->getBody(), true), DB::transactionLevel()];
-        });
-
-        $rabbitMq = $this->createMock(RabbitMqConnection::class);
-        $rabbitMq->method('channel')->willReturn($channel);
-        $rabbitMq->method('exchange')->willReturn('movieplatform.events');
-        $this->app->instance(RabbitMqConnection::class, $rabbitMq);
+        $this->emptyOutbox();
     }
 
     protected function tearDown(): void
@@ -130,17 +119,16 @@ class HistoryApiTest extends TestCase
         $this->assertSame(1, WatchlistItem::ownedBy(self::OTHER)->count());
     }
 
-    public function test_movie_watched_is_published_with_the_agreed_payload_after_commit(): void
+    public function test_movie_watched_is_queued_with_the_agreed_payload(): void
     {
         $this->json('POST', '/api/history', ['movie_id' => self::MOVIE, 'watched_at' => '2026-10-30T21:00:00Z'], $this->auth())
             ->seeStatusCode(201);
 
-        $this->assertCount(1, $this->published);
-        [$routingKey, $envelope, $transactionLevel] = $this->published[0];
+        $this->assertCount(1, $this->outboxEvents());
+        [$routingKey, $envelope] = $this->outboxEvents()[0];
         $this->assertSame('movie.watched', $routingKey);
         $this->assertSame('MovieWatched', $envelope['event']);
         $this->assertSame(['user_id' => self::ME, 'movie_id' => self::MOVIE, 'watched_at' => '2026-10-30T21:00:00Z'], $envelope['data']);
-        $this->assertSame(1, $transactionLevel, 'Only the test transaction may be open when the event is published.');
     }
 
     public function test_a_movie_can_be_watched_again(): void
@@ -151,7 +139,7 @@ class HistoryApiTest extends TestCase
         }
 
         $this->assertSame(2, WatchHistoryEntry::ownedBy(self::ME)->where('movie_id', self::MOVIE)->count());
-        $this->assertCount(2, $this->published);
+        $this->assertCount(2, $this->outboxEvents());
     }
 
     public function test_a_future_date_is_rejected_and_changes_nothing(): void
@@ -164,7 +152,7 @@ class HistoryApiTest extends TestCase
         $this->assertArrayHasKey('watched_at', $this->response->getData(true)['errors']);
         $this->assertSame(0, WatchHistoryEntry::ownedBy(self::ME)->count());
         $this->assertSame(1, WatchlistItem::ownedBy(self::ME)->count());
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
     }
 
     public function test_store_validates_its_fields(): void
@@ -175,7 +163,7 @@ class HistoryApiTest extends TestCase
             $this->assertArrayHasKey($field, $this->response->getData(true)['errors']);
         }
 
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
     }
 
     public function test_list_shows_only_my_entries_newest_watched_first(): void

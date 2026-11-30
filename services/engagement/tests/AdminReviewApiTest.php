@@ -7,12 +7,12 @@ use Firebase\JWT\JWT;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Laravel\Lumen\Testing\DatabaseTransactions;
-use MoviePlatform\Common\Integration\RabbitMqConnection;
-use PhpAmqpLib\Channel\AMQPChannel;
+use MoviePlatform\Common\Testing\InteractsWithOutbox;
 
 class AdminReviewApiTest extends TestCase
 {
     use DatabaseTransactions;
+    use InteractsWithOutbox;
 
     private const ADMIN = '0193a7c0-9999-7aaa-8bbb-000000000009';
 
@@ -26,22 +26,13 @@ class AdminReviewApiTest extends TestCase
 
     private const UNKNOWN = '0193a7d1-6666-7aaa-8bbb-000000000999';
 
-    private array $published = [];
-
     protected function setUp(): void
     {
         parent::setUp();
 
         config(['jwt.public_key_path' => base_path('tests/Fixtures/jwt/test-public.pem')]);
 
-        $channel = $this->createMock(AMQPChannel::class);
-        $channel->method('basic_publish')->willReturnCallback(function ($message, string $exchange, string $routingKey) {
-            $this->published[] = $routingKey;
-        });
-        $rabbitMq = $this->createMock(RabbitMqConnection::class);
-        $rabbitMq->method('channel')->willReturn($channel);
-        $rabbitMq->method('exchange')->willReturn('movieplatform.events');
-        $this->app->instance(RabbitMqConnection::class, $rabbitMq);
+        $this->emptyOutbox();
 
         // Inside the test transaction: local data never changes the lists.
         DB::table('reviews')->delete();
@@ -243,7 +234,7 @@ class AdminReviewApiTest extends TestCase
         $this->assertTrue($fresh->author_blocked, 'author_blocked belongs to user.blocked / user.unblocked.');
         $this->assertSame('2026-11-10T10:00:00Z', $fresh->updated_at->toIso8601ZuluString(), 'Moderation is not an edit by the author.');
         $this->assertSame($review->body, $fresh->body);
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
     }
 
     public function test_unhide_keeps_a_blocked_authors_review_out_of_the_public_lists(): void

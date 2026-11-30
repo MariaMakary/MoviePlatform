@@ -10,15 +10,11 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use MoviePlatform\Common\Auth\JwtUser;
-use MoviePlatform\Common\Integration\EventPublisher;
+use MoviePlatform\Common\Integration\Outbox;
 
-/**
- * User management by admins (1271). Each change locks the user row for its transaction and publishes its event after
- * the commit, only when something changed, so a double click never sends two events.
- */
 class AdminUserService
 {
-    public function __construct(private EventPublisher $events, private ProfileService $profiles) {}
+    public function __construct(private Outbox $outbox, private ProfileService $profiles) {}
 
     /** Every user, blocked ones and admins included, newest first; $query matches any part of the name or email. */
     public function list(?string $query): Builder
@@ -40,26 +36,22 @@ class AdminUserService
             $this->ensureNotSelf($admin, $id, 'You cannot block your own account.');
         }
 
-        [$user, $changed] = DB::transaction(function () use ($id, $blocked) {
+        return DB::transaction(function () use ($id, $blocked) {
             $user = User::whereKey($id)->lockForUpdate()->firstOrFail();
 
             if ($user->is_blocked === $blocked) {
-                return [$user, false];
+                return $user;
             }
 
             $user->is_blocked = $blocked;
             $user->save();
 
-            return [$user, true];
-        });
-
-        if ($changed) {
             $blocked
-                ? $this->events->publish(UserBlocked::ROUTING_KEY, UserBlocked::data($user))
-                : $this->events->publish(UserUnblocked::ROUTING_KEY, UserUnblocked::data($user));
-        }
+                ? $this->outbox->add(UserBlocked::ROUTING_KEY, UserBlocked::data($user))
+                : $this->outbox->add(UserUnblocked::ROUTING_KEY, UserUnblocked::data($user));
 
-        return $user;
+            return $user;
+        });
     }
 
     /** Deletes the account, its favorite genres (cascade), a pending password reset and its uploaded avatar file. */
@@ -72,13 +64,13 @@ class AdminUserService
 
             PasswordResetToken::whereKey($user->email)->delete();
             $user->delete();
+            $this->outbox->add(UserDeleted::ROUTING_KEY, UserDeleted::data($user));
 
             return $user;
         });
 
         // After the commit: a rolled back delete keeps its avatar.
         $this->profiles->deleteAvatarFile($user->avatar);
-        $this->events->publish(UserDeleted::ROUTING_KEY, UserDeleted::data($user));
     }
 
     private function ensureNotSelf(JwtUser $admin, string $id, string $message): void

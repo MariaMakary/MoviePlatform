@@ -28,7 +28,7 @@ routes/api.php                grouped by middleware: jwt, admin, service
 ```
 
 **Request flow:** `routes/api.php → Middleware → Request rules → Controller → Policy → Service → Model →
-EventPublisher (after commit) → Resource`
+Outbox::add (same transaction) → Resource`
 
 ## 1. What Lumen does not have
 

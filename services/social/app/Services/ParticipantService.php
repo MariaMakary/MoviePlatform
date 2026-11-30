@@ -8,16 +8,16 @@ use App\Models\Participant;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use MoviePlatform\Common\Auth\JwtUser;
-use MoviePlatform\Common\Integration\EventPublisher;
+use MoviePlatform\Common\Integration\Outbox;
 use MoviePlatform\Common\MovieNights\ParticipantStatus;
 
 class ParticipantService
 {
-    public function __construct(private EventPublisher $events, private MovieNightService $movieNights) {}
+    public function __construct(private Outbox $outbox, private MovieNightService $movieNights) {}
 
     public function invite(JwtUser $host, string $nightId, array $userIds): array
     {
-        [$night, $invited] = DB::transaction(function () use ($host, $nightId, $userIds) {
+        return DB::transaction(function () use ($host, $nightId, $userIds) {
             $night = $this->movieNights->lock($nightId, $host->id);
 
             if ($night->host_id !== $host->id) {
@@ -37,19 +37,17 @@ class ParticipantService
                 'created_at' => $now,
             ], $invited));
 
-            return [$night, $invited];
+            foreach ($invited as $userId) {
+                $this->outbox->add(MovieNightInviteSent::ROUTING_KEY, MovieNightInviteSent::data($night, $host->name, $userId));
+            }
+
+            return $invited;
         });
-
-        foreach ($invited as $userId) {
-            $this->events->publish(MovieNightInviteSent::ROUTING_KEY, MovieNightInviteSent::data($night, $host->name, $userId));
-        }
-
-        return $invited;
     }
 
     public function rsvp(JwtUser $user, string $nightId, ParticipantStatus $status): void
     {
-        [$night, $changed] = DB::transaction(function () use ($user, $nightId, $status) {
+        DB::transaction(function () use ($user, $nightId, $status) {
             $night = $this->movieNights->lock($nightId, $user->id);
 
             if ($night->host_id === $user->id) {
@@ -63,11 +61,9 @@ class ParticipantService
                 ->where('status', '<>', $status->value)
                 ->update(['status' => $status->value, 'responded_at' => Carbon::now()]) > 0;
 
-            return [$night, $changed];
+            if ($changed) {
+                $this->outbox->add(MovieNightInviteAnswered::ROUTING_KEY, MovieNightInviteAnswered::data($night, $user->id, $user->name, $status));
+            }
         });
-
-        if ($changed) {
-            $this->events->publish(MovieNightInviteAnswered::ROUTING_KEY, MovieNightInviteAnswered::data($night, $user->id, $user->name, $status));
-        }
     }
 }

@@ -30,6 +30,7 @@ $app->configure('app');
 $app->configure('mail');
 $app->configure('admin');
 $app->configure('queue');
+$app->configure('events');
 
 $app->register(Illuminate\Redis\RedisServiceProvider::class);
 $app->register(MoviePlatform\Common\CommonServiceProvider::class);

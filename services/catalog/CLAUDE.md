@@ -24,7 +24,7 @@ Read `docs/lumen.md` (how to write Lumen code here), `docs/api/catalog.md` (this
 
 ## Running
 
-`composer run dev` runs `composer install` and `php artisan migrate --force`, then starts `php -S 127.0.0.1:8002 -t public` (it only publishes events). Tests: `vendor/bin/phpunit`.
+`composer run dev` runs `composer install` and `php artisan migrate --force`, then starts `php -S 127.0.0.1:8002 -t public` and `php artisan events:relay` (it only publishes events, through its outbox). Tests: `vendor/bin/phpunit`.
 The tests use the real `catalog-db` (CHECK constraints, full-text index, cascades), so run `docker compose up -d` and
 `composer run dev` once first (it applies the migrations). They use `DatabaseTransactions`, so they leave no rows behind.
 
@@ -77,9 +77,9 @@ print "TMDB is unavailable." and exit with code 1; movies saved before the error
 
 `App\Services\AdminMovieService` (routes under `/api/admin/movies`, `jwt` + `admin` middleware): list with a title
 search (`ilike`), edit (sets `is_edited = true`, which `MovieSyncService::sync` already respects), delete (publishes
-`MovieDeleted` through `EventPublisher` after the commit; genres and credits go with the cascade) and import
+`MovieDeleted` through the outbox in the same transaction; genres and credits go with the cascade) and import
 (`MovieSyncService::sync`, `422` if the `tmdb_id` is already in the database). Tests sign tokens with the test keys in
-`tests/Fixtures/jwt` and mock `RabbitMqConnection` to capture what is published.
+`tests/Fixtures/jwt` and read what is published from the outbox (`InteractsWithOutbox`).
 
 `App\Services\GenreStatsService` (`POST /api/admin/genre-counts`, admin) sums `{movie_id: count}` per genre name
 through `movie_genre`: a movie counts for each of its genres, unknown ids are skipped. It never calls Engagement: the

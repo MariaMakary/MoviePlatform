@@ -8,11 +8,11 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use MoviePlatform\Common\Integration\EventPublisher;
+use MoviePlatform\Common\Integration\Outbox;
 
 class HistoryService
 {
-    public function __construct(private WatchlistService $watchlist, private EventPublisher $events) {}
+    public function __construct(private WatchlistService $watchlist, private Outbox $outbox) {}
 
     public function listFor(string $userId): Builder
     {
@@ -24,14 +24,15 @@ class HistoryService
         $entry = DB::transaction(function () use ($userId, $movieId, $watchedAt) {
             $this->watchlist->remove($userId, $movieId);
 
-            return WatchHistoryEntry::create([
+            $entry = WatchHistoryEntry::create([
                 'user_id' => $userId,
                 'movie_id' => $movieId,
                 'watched_at' => $watchedAt === null ? Carbon::now() : Carbon::parse($watchedAt)->utc(),
             ]);
-        });
+            $this->outbox->add(MovieWatched::ROUTING_KEY, MovieWatched::data($entry));
 
-        $this->events->publish(MovieWatched::ROUTING_KEY, MovieWatched::data($entry));
+            return $entry;
+        });
 
         return $entry;
     }

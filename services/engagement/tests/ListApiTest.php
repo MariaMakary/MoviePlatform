@@ -8,13 +8,12 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Lumen\Testing\DatabaseTransactions;
-use MoviePlatform\Common\Integration\RabbitMqConnection;
-use PhpAmqpLib\Channel\AMQPChannel;
-use PhpAmqpLib\Message\AMQPMessage;
+use MoviePlatform\Common\Testing\InteractsWithOutbox;
 
 class ListApiTest extends TestCase
 {
     use DatabaseTransactions;
+    use InteractsWithOutbox;
 
     private const ME = '0193a7c0-1111-7aaa-8bbb-000000000001';
 
@@ -24,23 +23,13 @@ class ListApiTest extends TestCase
 
     private const OTHER_MOVIE = '0193a7c1-3333-7aaa-8bbb-000000000200';
 
-    private array $published = [];
-
     protected function setUp(): void
     {
         parent::setUp();
 
         config(['jwt.public_key_path' => base_path('tests/Fixtures/jwt/test-public.pem')]);
 
-        $channel = $this->createMock(AMQPChannel::class);
-        $channel->method('basic_publish')->willReturnCallback(function (AMQPMessage $message, string $exchange, string $routingKey) {
-            $this->published[] = [$routingKey, json_decode($message->getBody(), true), DB::transactionLevel()];
-        });
-
-        $rabbitMq = $this->createMock(RabbitMqConnection::class);
-        $rabbitMq->method('channel')->willReturn($channel);
-        $rabbitMq->method('exchange')->willReturn('movieplatform.events');
-        $this->app->instance(RabbitMqConnection::class, $rabbitMq);
+        $this->emptyOutbox();
     }
 
     private function auth(string $userId = self::ME, string $role = 'user'): array
@@ -178,13 +167,13 @@ class ListApiTest extends TestCase
         $this->assertFalse(MovieList::findOrFail($data['id'])->author_blocked);
     }
 
-    public function test_list_created_is_published_with_the_agreed_payload_after_commit(): void
+    public function test_list_created_is_queued_with_the_agreed_payload(): void
     {
         $this->json('POST', '/api/lists', ['title' => 'Best of Nolan', 'description' => 'Mind benders', 'is_public' => true], $this->auth())
             ->seeStatusCode(201);
 
-        $this->assertCount(1, $this->published);
-        [$routingKey, $envelope, $transactionLevel] = $this->published[0];
+        $this->assertCount(1, $this->outboxEvents());
+        [$routingKey, $envelope] = $this->outboxEvents()[0];
         $this->assertSame('list.created', $routingKey);
         $this->assertSame('ListCreated', $envelope['event']);
         $this->assertSame([
@@ -193,14 +182,13 @@ class ListApiTest extends TestCase
             'title' => 'Best of Nolan',
             'is_public' => true,
         ], $envelope['data']);
-        $this->assertSame(1, $transactionLevel, 'Only the test transaction may be open when the event is published.');
     }
 
     public function test_a_private_list_also_publishes_list_created(): void
     {
         $this->json('POST', '/api/lists', ['title' => 'Secret'], $this->auth())->seeStatusCode(201);
 
-        $this->assertFalse($this->published[0][1]['data']['is_public']);
+        $this->assertFalse($this->outboxEvents()[0][1]['data']['is_public']);
     }
 
     public function test_invalid_lists_are_refused_and_publish_nothing(): void
@@ -215,7 +203,7 @@ class ListApiTest extends TestCase
             $this->json('POST', '/api/lists', $payload, $this->auth())->seeStatusCode(422)->seeJsonStructure(['message', 'errors' => [$field]]);
         }
 
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
     }
 
     public function test_the_limits_are_accepted(): void
@@ -235,7 +223,7 @@ class ListApiTest extends TestCase
         $this->assertSame('After', $data['title']);
         $this->assertNull($data['description']);
         $this->assertTrue($data['is_public']);
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
     }
 
     public function test_an_update_keeps_the_fields_it_does_not_send(): void

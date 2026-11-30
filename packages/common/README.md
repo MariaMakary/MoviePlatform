@@ -41,7 +41,10 @@ are picked up by every project without copying files.
 | `src/Integration/InternalClient.php` | Service-to-service calls (below). `InternalClient::to('catalog')->get($path, $query)` or `->post($path, $data)`: sends `X-Service-Token`, 3 s timeout, retries a `GET` twice on connection errors only, returns the decoded JSON (`null` for 204 and for **404**, so the caller decides what "not found" means). A connection error, a timeout or a 5xx throws `ServiceUnavailable`; any other 4xx throws `InternalRequestFailed`. |
 | `src/Exceptions/InternalRequestFailed.php` | The other service answered a 4xx other than 404 (401, 403, 422…): the call itself is wrong, the service is up. Carries `$service` and `$status`; renders as `500 {"message": "Server error."}`, so the other service's message never reaches a client (it is logged as a warning). |
 | `src/Exceptions/ServiceUnavailable.php` | `HttpException` 503 `"<Service> is unavailable."`, with the service's name in `$service`. Thrown by `InternalClient`; `JsonExceptionRenderer` answers it as `503 {"message": …}`, so an endpoint that calls another service needs no try/catch to give a 503. |
-| `src/Integration/EventPublisher.php` | `publish($routingKey, $data)`: wraps `$data` in the envelope of `docs/events.md` (`event` built from the routing key, new `id`, `occurred_at` in UTC) and sends it, persistent, to the `movieplatform.events` exchange. Returns the envelope. |
+| `src/Integration/Outbox.php` | `add($routingKey, $data)` (task 1319): writes the event into the service's `outbox` table and returns its envelope (`id` = the row id). Must run inside the transaction that saves the data, otherwise it throws `LogicException`. This is what business code calls; never RabbitMQ directly. |
+| `src/Integration/OutboxRelay.php`, `src/Console/RelayEvents.php` | `php artisan events:relay` (`--once` to send what is waiting and stop): sends the unpublished rows in `position` order (`FOR UPDATE SKIP LOCKED`, 100 per batch) with publisher confirms, sets `published_at`, and on the first failure stops the batch, adds 1 to `attempts`, saves `last_error`, closes the connection and retries 5 s later. Every hour it deletes published rows older than 7 days (`prune()`). Registered, with the `outbox` migration (`database/outbox`), only in a service whose `config/events.php` has `'outbox' => true`. |
+| `src/Testing/InteractsWithOutbox.php` | Test trait: `emptyOutbox()` in `setUp` (inside the test transaction, so local rows never count) and `outboxEvents()`: `[routing key, envelope]` pairs in the order they were written. |
+| `src/Integration/EventPublisher.php` | Used by the relay. `send($routingKey, $envelope, confirm: true)` sends an envelope, persistent, to the `movieplatform.events` exchange and waits for RabbitMQ's confirm (5 s); `envelope($routingKey, $data, $id, $occurredAt)` builds the envelope of `docs/events.md` (`event` from the routing key, `occurred_at` in UTC); `publish()` does both at once, without the outbox. |
 | `src/Integration/RabbitMqConnection.php` | One connection per process, opened on first use; declares the exchange (topic, durable). Shared by the publisher and the consumer. |
 | `src/Integration/EventHandler.php` | Interface every event handler implements: `handle(array $data, array $envelope): void`. |
 | `src/Integration/EventConsumer.php` | Declares the service's queue `<service>.events` (dead-lettering to `<service>.events.dlq`) and its bindings from `config/events.php`, consumes with prefetch 10 and manual acks. Per message: not JSON or no uuid `id` → DLQ; no handler → ack; `id` already in `processed_events` → ack; otherwise runs the handler in a transaction that also inserts into `processed_events`, retrying 3 times before rejecting to the DLQ. |
@@ -57,21 +60,26 @@ are picked up by every project without copying files.
 
 ## Publishing an event
 
-Publish **after** the transaction commits, so an event never describes data that was rolled back. The payload is
-exactly the one in `docs/events.md`.
+Write the event into the outbox **inside** the transaction that saves the data, so both are saved or neither is. The
+payload is exactly the one in `docs/events.md`. The service's `events:relay` worker sends it to RabbitMQ.
 
 ```php
-$user = DB::transaction(fn () => User::create($validated));
+$user = DB::transaction(function () use ($validated) {
+    $user = User::create($validated);
+    $this->outbox->add('user.registered', [
+        'user_id' => $user->id,
+        'name' => $user->name,
+        'email' => $user->email,
+    ]);
 
-$this->events->publish('user.registered', [
-    'user_id' => $user->id,
-    'name' => $user->name,
-    'email' => $user->email,
-]);
+    return $user;
+});
 ```
 
-`$this->events` is an `EventPublisher` injected in the constructor. PHP's `sockets` extension must be enabled
-(`README.md`, Requirements).
+`$this->outbox` is an `Outbox` injected in the constructor. A new publishing service adds `'outbox' => true` to its
+`config/events.php` (and `$app->configure('events')` in `bootstrap/app.php`), runs `migrate`, and starts
+`php artisan events:relay` from its `composer run dev`. In tests, `use InteractsWithOutbox`, call `emptyOutbox()` in
+`setUp` and assert on `outboxEvents()`. PHP's `sockets` extension must be enabled (`README.md`, Requirements).
 
 ## Calling another service
 

@@ -47,9 +47,12 @@ class RabbitMqConnection
 
     public function close(): void
     {
-        $this->channel?->close();
-        $this->connection?->close();
-        $this->channel = null;
-        $this->connection = null;
+        try {
+            $this->channel?->close();
+            $this->connection?->close();
+        } finally {
+            $this->channel = null;
+            $this->connection = null;
+        }
     }
 }

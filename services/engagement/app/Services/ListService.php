@@ -8,14 +8,14 @@ use App\Models\MovieList;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use MoviePlatform\Common\Integration\EventPublisher;
+use MoviePlatform\Common\Integration\Outbox;
 
 class ListService
 {
     /** How many movies of a public list are sent for its poster collage. */
     public const COLLAGE_SIZE = 4;
 
-    public function __construct(private EventPublisher $events) {}
+    public function __construct(private Outbox $outbox) {}
 
     public function listFor(string $userId, ?string $movieId = null): Builder
     {
@@ -67,11 +67,12 @@ class ListService
 
     public function create(string $userId, array $data): MovieList
     {
-        $list = MovieList::create(['user_id' => $userId] + $data);
+        return DB::transaction(function () use ($userId, $data) {
+            $list = MovieList::create(['user_id' => $userId] + $data);
+            $this->outbox->add(ListCreated::ROUTING_KEY, ListCreated::data($list));
 
-        $this->events->publish(ListCreated::ROUTING_KEY, ListCreated::data($list));
-
-        return $list;
+            return $list;
+        });
     }
 
     public function update(MovieList $list, array $data): MovieList

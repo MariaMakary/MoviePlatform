@@ -9,6 +9,7 @@ use Illuminate\Support\ServiceProvider;
 use Laravel\Lumen\Routing\Controller as LumenController;
 use MoviePlatform\Common\Auth\JwtDecoder;
 use MoviePlatform\Common\Console\ConsumeEvents;
+use MoviePlatform\Common\Console\RelayEvents;
 use MoviePlatform\Common\Console\ReplayDeadLetters;
 use MoviePlatform\Common\Exceptions\JsonExceptionRenderer;
 use MoviePlatform\Common\Http\Middleware\EnsureAdmin;
@@ -16,6 +17,9 @@ use MoviePlatform\Common\Http\Middleware\ThrottleRequests;
 use MoviePlatform\Common\Http\Middleware\VerifyJwt;
 use MoviePlatform\Common\Http\Middleware\VerifyServiceToken;
 use MoviePlatform\Common\Integration\EventConsumer;
+use MoviePlatform\Common\Integration\EventPublisher;
+use MoviePlatform\Common\Integration\Outbox;
+use MoviePlatform\Common\Integration\OutboxRelay;
 use MoviePlatform\Common\Integration\RabbitMqConnection;
 use RuntimeException;
 use UnexpectedValueException;
@@ -47,6 +51,10 @@ class CommonServiceProvider extends ServiceProvider
             $app,
             (array) config('events'),
         ));
+
+        $this->app->bind(Outbox::class, fn ($app) => new Outbox($app->make('db')->connection()));
+
+        $this->app->bind(OutboxRelay::class, fn ($app) => new OutboxRelay($app->make('db')->connection(), $app->make(EventPublisher::class)));
 
         $this->app->singleton(JwtDecoder::class, function () {
             $path = config('jwt.public_key_path');
@@ -88,6 +96,11 @@ class CommonServiceProvider extends ServiceProvider
         if (config('events.queue')) {
             $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
             $this->commands([ConsumeEvents::class, ReplayDeadLetters::class]);
+        }
+
+        if (config('events.outbox')) {
+            $this->loadMigrationsFrom(__DIR__.'/../database/outbox');
+            $this->commands([RelayEvents::class]);
         }
 
         if ($this->isLumen()) {

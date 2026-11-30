@@ -12,15 +12,14 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Laravel\Lumen\Testing\DatabaseTransactions;
-use MoviePlatform\Common\Integration\RabbitMqConnection;
 use MoviePlatform\Common\MovieNights\MovieNightStatus;
 use MoviePlatform\Common\MovieNights\ParticipantStatus;
-use PhpAmqpLib\Channel\AMQPChannel;
-use PhpAmqpLib\Message\AMQPMessage;
+use MoviePlatform\Common\Testing\InteractsWithOutbox;
 
 class MovieNightFinalizeTest extends TestCase
 {
     use DatabaseTransactions;
+    use InteractsWithOutbox;
 
     private const HOST = '0193a7c0-1111-7aaa-8bbb-000000000001';
 
@@ -37,8 +36,6 @@ class MovieNightFinalizeTest extends TestCase
     private const INCEPTION = '0193a7c1-3333-7aaa-8bbb-000000000100';
 
     private const ARRIVAL = '0193a7c1-5555-7aaa-8bbb-000000000001';
-
-    private array $published = [];
 
     private array $titles = [self::INCEPTION => 'Inception', self::ARRIVAL => 'Arrival'];
 
@@ -69,14 +66,7 @@ class MovieNightFinalizeTest extends TestCase
             return Http::response(['data' => isset($this->titles[$id]) ? [['id' => $id, 'title' => $this->titles[$id]]] : []]);
         });
 
-        $channel = $this->createMock(AMQPChannel::class);
-        $channel->method('basic_publish')->willReturnCallback(function (AMQPMessage $message, string $exchange, string $routingKey) {
-            $this->published[] = [$routingKey, json_decode($message->getBody(), true)];
-        });
-        $rabbitMq = $this->createMock(RabbitMqConnection::class);
-        $rabbitMq->method('channel')->willReturn($channel);
-        $rabbitMq->method('exchange')->willReturn('movieplatform.events');
-        $this->app->instance(RabbitMqConnection::class, $rabbitMq);
+        $this->emptyOutbox();
 
         $this->night = MovieNight::factory()->create([
             'host_id' => self::HOST,
@@ -143,7 +133,7 @@ class MovieNightFinalizeTest extends TestCase
         $night = $this->night->fresh();
         $this->assertSame(MovieNightStatus::Open, $night->status);
         $this->assertNull($night->winner_movie_id);
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
     }
 
     public function test_the_host_finalizes_and_the_movie_with_most_votes_wins(): void
@@ -178,7 +168,7 @@ class MovieNightFinalizeTest extends TestCase
             'scheduled_at' => '2026-11-20T19:00:00Z',
             'location' => null,
             'meeting_link' => 'https://meet.example.com/abc',
-        ]]], array_map(fn (array $message) => [$message[0], $message[1]['data']], $this->published));
+        ]]], array_map(fn (array $message) => [$message[0], $message[1]['data']], $this->outboxEvents()));
     }
 
     public function test_a_tie_needs_the_host_to_choose_one_of_the_tied_movies(): void
@@ -245,7 +235,7 @@ class MovieNightFinalizeTest extends TestCase
 
         $this->seeStatusCode(422);
         $this->seeJson(['message' => 'This movie night is no longer open.']);
-        $this->assertCount(1, $this->published);
+        $this->assertCount(1, $this->outboxEvents());
     }
 
     public function test_only_the_host_finalizes(): void
@@ -305,7 +295,7 @@ class MovieNightFinalizeTest extends TestCase
         $this->seeStatusCode(200);
         $this->seeJson(['status' => 'cancelled', 'winner_movie_id' => null]);
         $this->assertSame(MovieNightStatus::Cancelled, $this->night->fresh()->status);
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
     }
 
     public function test_a_cancelled_night_refuses_every_change(): void
@@ -332,7 +322,7 @@ class MovieNightFinalizeTest extends TestCase
         }
 
         $this->assertSame(MovieNightStatus::Cancelled, $this->night->fresh()->status);
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
         Event::assertNotDispatched(VotesUpdated::class);
     }
 

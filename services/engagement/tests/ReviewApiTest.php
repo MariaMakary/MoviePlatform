@@ -9,13 +9,12 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Laravel\Lumen\Testing\DatabaseTransactions;
-use MoviePlatform\Common\Integration\RabbitMqConnection;
-use PhpAmqpLib\Channel\AMQPChannel;
-use PhpAmqpLib\Message\AMQPMessage;
+use MoviePlatform\Common\Testing\InteractsWithOutbox;
 
 class ReviewApiTest extends TestCase
 {
     use DatabaseTransactions;
+    use InteractsWithOutbox;
 
     private const ME = '0193a7c0-1111-7aaa-8bbb-000000000001';
 
@@ -27,23 +26,13 @@ class ReviewApiTest extends TestCase
 
     private const BODY = 'Loved the ending, the soundtrack is amazing.';
 
-    private array $published = [];
-
     protected function setUp(): void
     {
         parent::setUp();
 
         config(['jwt.public_key_path' => base_path('tests/Fixtures/jwt/test-public.pem')]);
 
-        $channel = $this->createMock(AMQPChannel::class);
-        $channel->method('basic_publish')->willReturnCallback(function (AMQPMessage $message, string $exchange, string $routingKey) {
-            $this->published[] = [$routingKey, json_decode($message->getBody(), true), DB::transactionLevel()];
-        });
-
-        $rabbitMq = $this->createMock(RabbitMqConnection::class);
-        $rabbitMq->method('channel')->willReturn($channel);
-        $rabbitMq->method('exchange')->willReturn('movieplatform.events');
-        $this->app->instance(RabbitMqConnection::class, $rabbitMq);
+        $this->emptyOutbox();
     }
 
     protected function tearDown(): void
@@ -144,12 +133,12 @@ class ReviewApiTest extends TestCase
         ]]);
     }
 
-    public function test_review_created_is_published_with_the_agreed_payload_after_commit(): void
+    public function test_review_created_is_queued_with_the_agreed_payload(): void
     {
         $this->json('POST', '/api/reviews', ['movie_id' => self::MOVIE, 'body' => self::BODY], $this->auth())->seeStatusCode(201);
 
-        $this->assertCount(1, $this->published);
-        [$routingKey, $envelope, $transactionLevel] = $this->published[0];
+        $this->assertCount(1, $this->outboxEvents());
+        [$routingKey, $envelope] = $this->outboxEvents()[0];
         $this->assertSame('review.created', $routingKey);
         $this->assertSame('ReviewCreated', $envelope['event']);
         $this->assertSame([
@@ -158,7 +147,6 @@ class ReviewApiTest extends TestCase
             'movie_id' => self::MOVIE,
             'body' => self::BODY,
         ], $envelope['data']);
-        $this->assertSame(1, $transactionLevel, 'Only the test transaction may be open when the event is published.');
     }
 
     public function test_a_second_review_of_the_same_movie_gets_422(): void
@@ -170,7 +158,7 @@ class ReviewApiTest extends TestCase
             ->seeJsonEquals(['message' => 'The given data was invalid.', 'errors' => ['movie_id' => ['You already reviewed this movie.']]]);
 
         $this->assertSame(1, Review::where('user_id', self::ME)->count());
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
     }
 
     public function test_the_body_is_validated(): void
@@ -196,12 +184,12 @@ class ReviewApiTest extends TestCase
             ->seeJson(['id' => $review->id, 'body' => 'Even better the second time.']);
 
         $this->assertSame('Even better the second time.', $review->fresh()->body);
-        $this->assertCount(1, $this->published);
-        $this->assertSame('review.updated', $this->published[0][0]);
-        $this->assertSame('ReviewUpdated', $this->published[0][1]['event']);
+        $this->assertCount(1, $this->outboxEvents());
+        $this->assertSame('review.updated', $this->outboxEvents()[0][0]);
+        $this->assertSame('ReviewUpdated', $this->outboxEvents()[0][1]['event']);
         $this->assertSame([
             'review_id' => $review->id, 'user_id' => self::ME, 'movie_id' => self::MOVIE, 'body' => 'Even better the second time.',
-        ], $this->published[0][1]['data']);
+        ], $this->outboxEvents()[0][1]['data']);
     }
 
     public function test_saving_the_same_text_publishes_nothing(): void
@@ -210,7 +198,7 @@ class ReviewApiTest extends TestCase
 
         $this->json('PUT', "/api/reviews/{$review->id}", ['body' => self::BODY], $this->auth())->seeStatusCode(200);
 
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
     }
 
     public function test_only_the_author_can_edit_or_delete(): void
@@ -223,7 +211,7 @@ class ReviewApiTest extends TestCase
             ->seeStatusCode(403);
 
         $this->assertSame(self::BODY, $theirs->fresh()->body);
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
     }
 
     public function test_the_author_can_delete(): void

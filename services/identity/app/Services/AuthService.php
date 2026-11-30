@@ -7,19 +7,22 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use MoviePlatform\Common\Auth\JwtUser;
-use MoviePlatform\Common\Integration\EventPublisher;
+use MoviePlatform\Common\Integration\Outbox;
 
 class AuthService
 {
     public const DUMMY_HASH = '$2y$10$cf5AjmmM59rn2YPlJxMtOuWeqL7t108JbnNVIHe7XkWJnTG9dPZO2';
 
-    public function __construct(private TokenService $tokens, private EventPublisher $events) {}
+    public function __construct(private TokenService $tokens, private Outbox $outbox) {}
 
     public function register(array $data): IssuedToken
     {
-        $user = DB::transaction(fn () => User::create($data));
+        $user = DB::transaction(function () use ($data) {
+            $user = User::create($data);
+            $this->outbox->add(UserRegistered::ROUTING_KEY, UserRegistered::data($user));
 
-        $this->events->publish(UserRegistered::ROUTING_KEY, UserRegistered::data($user));
+            return $user;
+        });
 
         return $this->tokens->issue($user);
     }
