@@ -6,6 +6,7 @@ import iconRetinaUrl from 'leaflet/dist/images/marker-icon-2x.png';
 import shadowUrl from 'leaflet/dist/images/marker-shadow.png';
 import * as nominatim from './nominatim';
 import * as overpass from './overpass';
+import { scrollBehavior } from './motion';
 
 // Leaflet guesses its marker images' path from its CSS, which breaks once Vite renames them: give the bundled URLs.
 delete L.Icon.Default.prototype._getIconUrl;
@@ -106,6 +107,12 @@ export function mountCinemaMap(root) {
                 .addTo(cinemaLayer);
             const item = listItem(cinema, index + 1, () => select(index, 'list'));
 
+            list.append(listItem(cinema, () => {
+                map.setView(cinema.position, Math.max(map.getZoom(), CINEMA_ZOOM));
+                marker.openPopup();
+                map.getContainer().scrollIntoView({ behavior: scrollBehavior(), block: 'nearest' });
+            }));
+        }
             marker.on('click', () => select(index, 'map'));
             shown.push({ cinema, marker, item });
             list.append(item);

@@ -14,7 +14,7 @@
         'lg' => 'px-5 py-3 text-base',
     ];
 
-    $classes = 'inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition '
+    $classes = 'inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition touch:min-h-11 '
         .'focus-visible:ring-2 focus-visible:ring-cerulean focus-visible:ring-offset-2 focus-visible:ring-offset-jet focus-visible:outline-none '
         .'disabled:pointer-events-none disabled:opacity-50 '
         .$variants[$variant].' '.$sizes[$size];

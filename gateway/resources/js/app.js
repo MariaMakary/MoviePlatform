@@ -1,4 +1,7 @@
 import './bootstrap';
+import { scrollBehavior } from './motion';
+
+window.scrollBehavior = scrollBehavior;
 import { focusFirstErrorAfterSubmit } from './focus-first-error';
 
 focusFirstErrorAfterSubmit();
