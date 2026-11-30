@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ExchangeCodeRequest;
 use App\Http\Requests\LoginRequest;
 use App\Http\Requests\RegisterRequest;
 use App\Http\Resources\TokenResource;
@@ -28,6 +29,13 @@ class AuthController extends Controller
         $data = $this->validate($request, LoginRequest::rules());
 
         return (new TokenResource($this->auth->login($data['email'], $data['password'])))->response();
+    }
+
+    public function exchange(Request $request): JsonResponse
+    {
+        $data = $this->validate($request, ExchangeCodeRequest::rules());
+
+        return (new TokenResource($this->auth->exchange($data['code'])))->response();
     }
 
     public function logout(): Response

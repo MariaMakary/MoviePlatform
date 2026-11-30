@@ -91,6 +91,17 @@ MAIL_FROM_ADDRESS=kaiateam.noreply@gmail.com
 Restart Identity after changing it. The first emails may land in spam. Without a valid key, "Forgot password" still
 answers normally, but the email fails in the `mail` worker and ends up in `failed_jobs` (`php artisan queue:failed`).
 
+**Google and GitHub login** need the team's OAuth apps. Ask Maria privately for the client ids and secrets: put the
+ids in `GOOGLE_CLIENT_ID` and `GITHUB_CLIENT_ID` in `services/identity/.env`, and the secrets in
+`secrets/google_client_secret` and `secrets/github_client_secret` (the secrets command above fills them with random
+values, which the providers reject). The apps are registered with these callback URLs, so Identity must run on
+`localhost:8001`:
+
+- Google (Google Cloud console, OAuth client "Web application"): `http://localhost:8001/api/auth/google/callback`
+- GitHub (Settings, Developer settings, OAuth Apps): `http://localhost:8001/api/auth/github/callback`
+
+Without them the buttons still show, and the provider answers with an error page.
+
 **4. Start the infrastructure.**
 
 ```powershell

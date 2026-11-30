@@ -122,6 +122,65 @@ do not.
 
 **Errors:** `401` no, invalid or expired token, or the user was deleted · `403` `"Account blocked."`
 
+## Social login
+
+Google and GitHub, through Laravel Socialite in stateless mode (`config/services.php`). The browser goes to Identity
+directly, never through the Gateway's HTTP client. The JWT never appears in a URL: the callback hands the Gateway a
+one-time code, and the Gateway exchanges it server-side.
+
+```
+Gateway button → GET /api/auth/{provider}/redirect → Google/GitHub → GET /api/auth/{provider}/callback
+  → GATEWAY_URL/auth/callback?code=… → Gateway calls POST /api/auth/exchange → session
+```
+
+`{provider}` is `google` or `github` (anything else is `404`).
+
+### GET /api/auth/{provider}/redirect
+
+Redirects the browser (`302`) to the provider's consent page. Google asks for `openid profile email`, GitHub for
+`user:email`. A random `state` (40 characters) goes to the provider and into an `oauth_state` cookie (HttpOnly,
+SameSite=Lax, path `/api/auth`, 10 minutes), so a callback only works in the browser that started the login.
+
+**Who:** guest (a browser link, not an API call)
+
+### GET /api/auth/{provider}/callback
+
+The provider sends the browser back here. Identity reads the provider's user, then, in one transaction:
+
+1. a `social_accounts` row with this `provider` + `provider_id` exists → that user;
+2. else a user with the same email exists → a `social_accounts` row is linked to it (no new account);
+3. else a new user is created (`password` `NULL`, `avatar` from the provider, name from the provider or the GitHub
+   username) and `UserRegistered` is written to the outbox.
+
+Only a verified email is used: Google's `email_verified`, GitHub's primary verified email (from `user:email`).
+
+**Response** `302` to the Gateway (`GATEWAY_URL`):
+
+| Case | Location |
+|---|---|
+| Logged in | `/auth/callback?code=<64 characters>` (valid 60 seconds, once) |
+| The user is blocked (nothing is linked) | `/login?error=blocked` |
+| The user cancelled, the provider rejected the code, or `state` does not match the `oauth_state` cookie | `/login?error=cancelled` |
+| No verified email from the provider | `/login?error=no_email` |
+
+### POST /api/auth/exchange
+
+Exchanges the one-time code from the callback for a token. The code is deleted on the first try (`Cache::pull`, in
+Redis), so it works only once, and expires after **60 seconds**.
+
+**Who:** guest
+
+**Request**
+
+| Field | Type | Rules |
+|---|---|---|
+| `code` | string | required, max 100 |
+
+**Response** `200`, same body as login
+
+**Errors:** `401` `"Invalid or expired code."` (unknown, already used or older than 60 seconds) · `403`
+`"Account blocked."` · `422` no `code`
+
 ## Profile
 
 The logged-in user changes their own account. Every endpoint here answers `401` with no or an invalid token, or when

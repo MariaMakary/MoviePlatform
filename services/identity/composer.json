@@ -10,6 +10,7 @@
         "illuminate/mail": "^10.0",
         "illuminate/redis": "^10.49",
         "laravel/lumen-framework": "^10.0",
+        "laravel/socialite": "^5.0",
         "movieplatform/common": "^1.0",
         "predis/predis": "^3.7"
     },

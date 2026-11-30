@@ -44,6 +44,11 @@ class User extends Model implements AuthenticatableContract, AuthorizableContrac
         return $this->hasMany(UserGenre::class)->orderBy('genre_id');
     }
 
+    public function socialAccounts(): HasMany
+    {
+        return $this->hasMany(SocialAccount::class);
+    }
+
     protected function email(): Attribute
     {
         return Attribute::make(set: fn (string $value) => self::normalizeEmail($value));

@@ -7,6 +7,10 @@ $router->post('/login', ['middleware' => 'throttle:login', 'uses' => 'Api\AuthCo
 $router->post('/password/forgot', ['middleware' => 'throttle:password_forgot', 'uses' => 'Api\PasswordResetController@forgot']);
 $router->post('/password/reset', ['middleware' => 'throttle:password_reset', 'uses' => 'Api\PasswordResetController@reset']);
 
+$router->get('/auth/{provider:google|github}/redirect', 'Api\SocialLoginController@redirect');
+$router->get('/auth/{provider:google|github}/callback', 'Api\SocialLoginController@callback');
+$router->post('/auth/exchange', 'Api\AuthController@exchange');
+
 $uuid = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 
 $router->get('/users', 'Api\UserController@index');

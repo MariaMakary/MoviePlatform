@@ -13,7 +13,7 @@ class AuthService
 {
     public const DUMMY_HASH = '$2y$10$cf5AjmmM59rn2YPlJxMtOuWeqL7t108JbnNVIHe7XkWJnTG9dPZO2';
 
-    public function __construct(private TokenService $tokens, private Outbox $outbox) {}
+    public function __construct(private TokenService $tokens, private Outbox $outbox, private LoginCodeService $codes) {}
 
     public function register(array $data): IssuedToken
     {
@@ -35,6 +35,20 @@ class AuthService
 
         if (! $matches || $user?->password === null) {
             abort(401, 'Invalid credentials.');
+        }
+
+        $this->ensureNotBlocked($user);
+
+        return $this->tokens->issue($user);
+    }
+
+    public function exchange(string $code): IssuedToken
+    {
+        $userId = $this->codes->redeem($code);
+        $user = $userId === null ? null : User::find($userId);
+
+        if ($user === null) {
+            abort(401, 'Invalid or expired code.');
         }
 
         $this->ensureNotBlocked($user);
