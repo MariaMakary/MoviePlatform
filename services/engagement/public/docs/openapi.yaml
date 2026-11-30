@@ -2,12 +2,28 @@ openapi: 3.0.3
 info:
   title: Engagement API
   version: 1.0.0
-  description: Ratings, reviews, watchlist, history, custom lists and moderation. The contract is docs/api/engagement.md; this file matches it.
+  description: |
+    Ratings, reviews, watchlist, history, custom lists and moderation. The contract is docs/api/engagement.md; this
+    file matches it (task 1353).
+
+    **Try it out:** log in with POST /api/login on Identity's page (http://127.0.0.1:8001/docs/), copy the token, then
+    press **Authorize** here and paste it. Guest routes work without a token.
 servers:
   - url: http://127.0.0.1:8003
 tags:
   - name: Health
+  - name: Ratings
+    description: One rating per user and movie, 1–5.
+  - name: Reviews
+    description: One review per user and movie. Public lists only show reviews that are not hidden by an admin and whose author is not blocked.
+  - name: Watchlist
+    description: The token's user only.
   - name: Lists
+    description: Custom lists, private by default. A list the caller may not see answers 404, like an unknown id.
+  - name: History
+    description: The token's user only. A movie can be watched again, so it can have several entries.
+  - name: Admin
+    description: Admin token only.
 paths:
   /api/health:
     get:
@@ -27,36 +43,194 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Health'
-  /api/movies/{id}/lists:
-    get:
-      tags: [Lists]
-      summary: The public lists that contain a movie (the movie page's "In lists")
-      description: Same lists and fields as GET /api/lists/public (public, author not blocked, newest first); private lists never appear.
-      security: []
-      parameters:
-        - name: id
-          in: path
-          required: true
-          description: Catalog movie id
-          schema:
-            type: string
-            format: uuid
-        - name: page
-          in: query
-          schema:
-            type: integer
-            minimum: 1
-            default: 1
-        - name: per_page
-          in: query
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 20
+
+  # ---------------------------------------------------------------- Ratings
+  /api/ratings:
+    post:
+      tags: [Ratings]
+      summary: Creates or updates the current user's rating of a movie
+      description: One rating per user and movie; created_at stays the date of the first rating. Publishes RatingAdded, also when the rating changes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [movie_id, score]
+              properties:
+                movie_id:
+                  type: string
+                  format: uuid
+                  description: Catalog movies.id
+                score:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+            example:
+              movie_id: 0193a7c1-3333-7aaa-8bbb-000000000100
+              score: 4
       responses:
         '200':
-          description: One page of public lists
+          description: The rating
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Rating'
+              example:
+                data: {id: 0193a7d0-5555-7aaa-8bbb-000000000300, movie_id: 0193a7c1-3333-7aaa-8bbb-000000000100, score: 4, created_at: '2026-11-03T18:20:00Z'}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/movies/{id}/rating-summary:
+    get:
+      tags: [Ratings]
+      summary: A movie's average score, its number of ratings and the current user's score
+      description: Guest route. With a valid token, my_score is the user's score; otherwise null. No ratings → average null, count 0.
+      security: [{}, {bearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/MovieIdPath'
+      responses:
+        '200':
+          description: The summary (average rounded to 2 decimals)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/RatingSummary'
+              example:
+                data: {average: 4.25, count: 12, my_score: 4}
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  # ---------------------------------------------------------------- Reviews
+  /api/movies/{id}/reviews:
+    get:
+      tags: [Reviews]
+      summary: A movie's reviews, newest first
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/MovieIdPath'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          $ref: '#/components/responses/ReviewPage'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/users/{id}/reviews:
+    get:
+      tags: [Reviews]
+      summary: A user's reviews, newest first
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          $ref: '#/components/responses/ReviewPage'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/reviews:
+    post:
+      tags: [Reviews]
+      summary: Writes the current user's review of a movie
+      description: Publishes ReviewCreated. A second review of the same movie is refused (422 on movie_id, "You already reviewed this movie.").
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [movie_id, body]
+              properties:
+                movie_id:
+                  type: string
+                  format: uuid
+                  description: Catalog movies.id
+                body:
+                  type: string
+                  minLength: 10
+                  maxLength: 2000
+                  description: Not only spaces
+            example:
+              movie_id: 0193a7c1-3333-7aaa-8bbb-000000000100
+              body: Loved the ending, the soundtrack is amazing.
+      responses:
+        '201':
+          $ref: '#/components/responses/OneReview'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/reviews/{id}:
+    put:
+      tags: [Reviews]
+      summary: Changes the text of the current user's review (author only)
+      description: Publishes ReviewUpdated, only when the text changed.
+      parameters:
+        - $ref: '#/components/parameters/ReviewIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body:
+                  type: string
+                  minLength: 10
+                  maxLength: 2000
+            example:
+              body: Even better on a second watch.
+      responses:
+        '200':
+          $ref: '#/components/responses/OneReview'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      tags: [Reviews]
+      summary: Deletes the current user's review (author only)
+      parameters:
+        - $ref: '#/components/parameters/ReviewIdPath'
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ---------------------------------------------------------------- Watchlist
+  /api/watchlist:
+    get:
+      tags: [Watchlist]
+      summary: The current user's watchlist, newest first
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: One page of watchlist items
           content:
             application/json:
               schema:
@@ -65,29 +239,579 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: '#/components/schemas/PublicList'
+                      $ref: '#/components/schemas/WatchlistItem'
                   meta:
                     $ref: '#/components/schemas/Meta'
               example:
                 data:
-                  - id: 0193a7d2-7777-7aaa-8bbb-000000000500
-                    user_id: 0193a7c0-1111-7aaa-8bbb-000000000001
-                    title: Best superhero films
-                    description: null
-                    movie_count: 14
-                    first_movie_ids:
-                      - 0193a7c1-3333-7aaa-8bbb-000000000100
-                      - 0193a7c1-3333-7aaa-8bbb-000000000101
-                      - 0193a7c1-3333-7aaa-8bbb-000000000102
-                      - 0193a7c1-3333-7aaa-8bbb-000000000103
-                    created_at: '2026-11-14T18:00:00Z'
-                    updated_at: '2026-11-14T18:00:00Z'
-                meta:
-                  current_page: 1
-                  last_page: 1
-                  total: 1
+                  - {id: 0193a7d0-5555-7aaa-8bbb-000000000300, movie_id: 0193a7c1-3333-7aaa-8bbb-000000000100, created_at: '2026-11-03T18:20:00Z'}
+                meta: {current_page: 1, last_page: 1, total: 1}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+    post:
+      tags: [Watchlist]
+      summary: Adds a movie to the current user's watchlist
+      description: Adding a movie that is already there returns the existing item (200) without an error.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MovieIdBody'
+            example:
+              movie_id: 0193a7c1-3333-7aaa-8bbb-000000000100
+      responses:
+        '200':
+          $ref: '#/components/responses/OneWatchlistItem'
+        '201':
+          $ref: '#/components/responses/OneWatchlistItem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+
+  /api/watchlist/{movie_id}:
+    delete:
+      tags: [Watchlist]
+      summary: Removes a movie from the current user's watchlist
+      description: The path holds the Catalog movie id, not the item id. Also 204 when the movie was not there.
+      parameters:
+        - $ref: '#/components/parameters/MovieIdInPath'
+      responses:
+        '204':
+          description: Removed (or was not there)
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/watchlist/contains:
+    get:
+      tags: [Watchlist]
+      summary: Which of these movies are in the current user's watchlist
+      description: For the button states of a whole grid in one call.
+      parameters:
+        - $ref: '#/components/parameters/Ids'
+      responses:
+        '200':
+          description: The ids that are in the watchlist
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
+              example:
+                data: [0193a7c1-3333-7aaa-8bbb-000000000100]
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  # ---------------------------------------------------------------- Lists
+  /api/lists:
+    get:
+      tags: [Lists]
+      summary: The current user's lists, public and private, newest first
+      description: With movie_id, each list also has contains_movie (for the "Add to list" dropdown).
+      parameters:
+        - name: movie_id
+          in: query
+          description: Catalog movies.id
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: One page of lists
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/List'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+              example:
+                data:
+                  - {id: 0193a7d2-7777-7aaa-8bbb-000000000500, user_id: 0193a7c0-1111-7aaa-8bbb-000000000001, title: Best of Nolan, description: Mind benders, is_public: true, contains_movie: true, created_at: '2026-11-03T18:20:00Z', updated_at: '2026-11-03T18:20:00Z'}
+                meta: {current_page: 1, last_page: 1, total: 1}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    post:
+      tags: [Lists]
+      summary: Creates a list for the current user
+      description: Publishes ListCreated, for public and private lists alike (Social ignores the private ones).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title:
+                  type: string
+                  maxLength: 150
+                description:
+                  type: string
+                  nullable: true
+                  maxLength: 500
+                is_public:
+                  type: boolean
+                  default: false
+            example:
+              title: Best of Nolan
+              description: Mind benders
+              is_public: true
+      responses:
+        '201':
+          $ref: '#/components/responses/OneList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/lists/{id}:
+    get:
+      tags: [Lists]
+      summary: One list with the ids of its movies
+      description: Guest route; the owner's token also shows their private list. Movie cards come from Catalog GET /api/movies?ids= (max 100 per call).
+      security: [{}, {bearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/ListIdPath'
+      responses:
+        '200':
+          description: The list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ListDetail'
+              example:
+                data: {id: 0193a7d2-7777-7aaa-8bbb-000000000500, user_id: 0193a7c0-1111-7aaa-8bbb-000000000001, title: Best of Nolan, description: Mind benders, is_public: true, movie_ids: [0193a7c1-3333-7aaa-8bbb-000000000100], created_at: '2026-11-03T18:20:00Z', updated_at: '2026-11-03T18:20:00Z'}
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Lists]
+      summary: Changes a list (owner only)
+      description: A field left out keeps its value; description null clears it.
+      parameters:
+        - $ref: '#/components/parameters/ListIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 150
+                description:
+                  type: string
+                  nullable: true
+                  maxLength: 500
+                is_public:
+                  type: boolean
+            example:
+              is_public: false
+      responses:
+        '200':
+          $ref: '#/components/responses/OneList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      tags: [Lists]
+      summary: Deletes a list and its items (owner only)
+      parameters:
+        - $ref: '#/components/parameters/ListIdPath'
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/lists/{id}/movies:
+    post:
+      tags: [Lists]
+      summary: Adds a movie to a list (owner only)
+      description: Updates the list's updated_at. Catalog is not called, so the id is not checked against it. A movie already in the list gives 422 "Already in this list".
+      parameters:
+        - $ref: '#/components/parameters/ListIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MovieIdBody'
+            example:
+              movie_id: 0193a7c1-3333-7aaa-8bbb-000000000100
+      responses:
+        '201':
+          description: The item
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ListItem'
+              example:
+                data: {list_id: 0193a7d2-7777-7aaa-8bbb-000000000500, movie_id: 0193a7c1-3333-7aaa-8bbb-000000000100, created_at: '2026-11-03T18:20:00Z'}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/lists/{id}/movies/{movie_id}:
+    delete:
+      tags: [Lists]
+      summary: Removes a movie from a list (owner only)
+      description: Updates the list's updated_at. A movie that is not in the list gives 204 too and changes nothing.
+      parameters:
+        - $ref: '#/components/parameters/ListIdPath'
+        - $ref: '#/components/parameters/MovieIdInPath'
+      responses:
+        '204':
+          description: Removed (or was not there)
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/users/{id}/lists:
+    get:
+      tags: [Lists]
+      summary: A user's public lists, newest first (public profile)
+      description: The same for everyone, that user included. An unknown user gives an empty page; an id that is not a UUID gives 404.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: One page of lists (without contains_movie)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/List'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+              example:
+                data:
+                  - {id: 0193a7d2-7777-7aaa-8bbb-000000000500, user_id: 0193a7c0-1111-7aaa-8bbb-000000000001, title: Best of Nolan, description: Mind benders, is_public: true, created_at: '2026-11-03T18:20:00Z', updated_at: '2026-11-03T18:20:00Z'}
+                meta: {current_page: 1, last_page: 1, total: 1}
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/lists/public:
+    get:
+      tags: [Lists]
+      summary: Everyone's public lists for the browse page, newest first
+      description: Private lists and lists of blocked authors never appear. first_movie_ids holds at most 4 ids, in the list's order, for the poster collage.
+      security: []
+      parameters:
+        - name: q
+          in: query
+          description: Titles containing it, ignoring case; % and _ are searched as themselves
+          schema:
+            type: string
+            maxLength: 150
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          $ref: '#/components/responses/PublicListPage'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/movies/{id}/lists:
+    get:
+      tags: [Lists]
+      summary: The public lists that contain a movie (the movie page's "In lists")
+      description: Same lists and fields as GET /api/lists/public (public, author not blocked, newest first); private lists never appear.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/MovieIdPath'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          $ref: '#/components/responses/PublicListPage'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  # ---------------------------------------------------------------- History
+  /api/history:
+    get:
+      tags: [History]
+      summary: The current user's history, newest watched_at first
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: One page of history entries
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/HistoryEntry'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+              example:
+                data:
+                  - {id: 0193a7d0-5555-7aaa-8bbb-000000000400, movie_id: 0193a7c1-3333-7aaa-8bbb-000000000100, watched_at: '2026-11-02T21:00:00Z'}
+                meta: {current_page: 1, last_page: 1, total: 1}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+    post:
+      tags: [History]
+      summary: Marks a movie as watched
+      description: Adds a history entry and removes the movie from the watchlist, in one transaction. Publishes MovieWatched.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [movie_id]
+              properties:
+                movie_id:
+                  type: string
+                  format: uuid
+                  description: Catalog movies.id
+                watched_at:
+                  type: string
+                  format: date-time
+                  description: Optional, default now, cannot be in the future
+            example:
+              movie_id: 0193a7c1-3333-7aaa-8bbb-000000000100
+              watched_at: '2026-11-02T21:00:00Z'
+      responses:
+        '201':
+          description: The history entry
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/HistoryEntry'
+              example:
+                data: {id: 0193a7d0-5555-7aaa-8bbb-000000000400, movie_id: 0193a7c1-3333-7aaa-8bbb-000000000100, watched_at: '2026-11-02T21:00:00Z'}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/history/contains:
+    get:
+      tags: [History]
+      summary: The latest watched_at of each of these movies the user has watched
+      description: Movies that were not watched are left out. For "Watched on <date>" on a whole grid in one call.
+      parameters:
+        - $ref: '#/components/parameters/Ids'
+      responses:
+        '200':
+          description: One entry per watched movie
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        movie_id:
+                          type: string
+                          format: uuid
+                        watched_at:
+                          type: string
+                          format: date-time
+              example:
+                data:
+                  - {movie_id: 0193a7c1-3333-7aaa-8bbb-000000000100, watched_at: '2026-11-02T21:00:00Z'}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  # ---------------------------------------------------------------- Admin
+  /api/stats:
+    get:
+      tags: [Admin]
+      summary: Numbers for the admin dashboard
+      description: Counts every row, hidden reviews and reviews of blocked authors included. highest_rated only has movies with at least 3 ratings.
+      responses:
+        '200':
+          description: The stats
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Stats'
+              example:
+                data:
+                  reviews: 42
+                  ratings: 180
+                  sentiment: {positive: 25, neutral: 9, negative: 6, not_analyzed: 2}
+                  most_watched:
+                    - {movie_id: 0193a7c1-3333-7aaa-8bbb-000000000100, watches: 31}
+                  highest_rated:
+                    - {movie_id: 0193a7c1-3333-7aaa-8bbb-000000000101, average: 4.67, ratings: 12}
+                  movie_counts: {0193a7c1-3333-7aaa-8bbb-000000000100: 54, 0193a7c1-3333-7aaa-8bbb-000000000101: 20}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/admin/reviews:
+    get:
+      tags: [Admin]
+      summary: Every review, hidden and author-blocked ones included, newest first
+      description: An empty filter (?sentiment=) is ignored.
+      parameters:
+        - name: sentiment
+          in: query
+          schema:
+            type: string
+            enum: [positive, neutral, negative]
+        - name: movie_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: hidden
+          in: query
+          description: true / 1 only hidden reviews, false / 0 only the others (author_blocked is not part of this filter)
+          schema:
+            type: boolean
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: One page of admin reviews
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AdminReview'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+              example:
+                data:
+                  - {id: 0193a7d1-6666-7aaa-8bbb-000000000400, user_id: 0193a7c0-1111-7aaa-8bbb-000000000001, movie_id: 0193a7c1-3333-7aaa-8bbb-000000000100, body: 'Worst ending ever, I want my two hours back.', author_score: 1, sentiment_label: negative, sentiment_score: 0.9412, created_at: '2026-11-03T18:20:00Z', updated_at: '2026-11-03T18:20:00Z', is_hidden: false, author_blocked: false}
+                meta: {current_page: 1, last_page: 1, total: 1}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/admin/reviews/{id}/hide:
+    patch:
+      tags: [Admin]
+      summary: Hides a review from the public lists
+      description: Sets is_hidden to true; nothing else changes (not author_blocked, not updated_at). Hiding a hidden review changes nothing. No event.
+      parameters:
+        - $ref: '#/components/parameters/ReviewIdPath'
+      responses:
+        '200':
+          $ref: '#/components/responses/OneAdminReview'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/admin/reviews/{id}/unhide:
+    patch:
+      tags: [Admin]
+      summary: Shows a hidden review again
+      description: Sets is_hidden back to false; the review is public again unless author_blocked is true. No event.
+      parameters:
+        - $ref: '#/components/parameters/ReviewIdPath'
+      responses:
+        '200':
+          $ref: '#/components/responses/OneAdminReview'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/admin/reviews/{id}:
+    delete:
+      tags: [Admin]
+      summary: Deletes any review
+      description: No event (like the author's delete).
+      parameters:
+        - $ref: '#/components/parameters/ReviewIdPath'
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -98,6 +822,68 @@ components:
       type: apiKey
       in: header
       name: X-Service-Token
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PerPage:
+      name: per_page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    MovieIdPath:
+      name: id
+      in: path
+      required: true
+      description: Catalog movies.id
+      schema:
+        type: string
+        format: uuid
+    MovieIdInPath:
+      name: movie_id
+      in: path
+      required: true
+      description: Catalog movies.id
+      schema:
+        type: string
+        format: uuid
+    UserIdPath:
+      name: id
+      in: path
+      required: true
+      description: Identity users.id
+      schema:
+        type: string
+        format: uuid
+    ReviewIdPath:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ListIdPath:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Ids:
+      name: ids
+      in: query
+      required: true
+      description: Comma-separated Catalog movie ids, at most 100
+      schema:
+        type: string
+      example: 0193a7c1-3333-7aaa-8bbb-000000000100,0193a7c1-3333-7aaa-8bbb-000000000101
   schemas:
     Health:
       type: object
@@ -127,6 +913,156 @@ components:
             type: array
             items:
               type: string
+    Meta:
+      type: object
+      properties:
+        current_page:
+          type: integer
+        last_page:
+          type: integer
+        total:
+          type: integer
+    MovieIdBody:
+      type: object
+      required: [movie_id]
+      properties:
+        movie_id:
+          type: string
+          format: uuid
+          description: Catalog movies.id
+    Rating:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        movie_id:
+          type: string
+          format: uuid
+        score:
+          type: integer
+          minimum: 1
+          maximum: 5
+        created_at:
+          type: string
+          format: date-time
+    RatingSummary:
+      type: object
+      properties:
+        average:
+          type: number
+          nullable: true
+        count:
+          type: integer
+        my_score:
+          type: integer
+          nullable: true
+    Review:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+          description: The author, Identity users.id
+        movie_id:
+          type: string
+          format: uuid
+        body:
+          type: string
+        author_score:
+          type: integer
+          nullable: true
+          description: The author's rating of the same movie, null if they did not rate it
+        sentiment_label:
+          type: string
+          nullable: true
+          enum: [positive, neutral, negative]
+          description: Set by Intelligence a few seconds after writing
+        sentiment_score:
+          type: number
+          nullable: true
+          description: 0–1, confidence of sentiment_label
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    AdminReview:
+      allOf:
+        - $ref: '#/components/schemas/Review'
+        - type: object
+          properties:
+            is_hidden:
+              type: boolean
+              description: Hidden by an admin
+            author_blocked:
+              type: boolean
+              description: Set and cleared only by user.blocked / user.unblocked
+    WatchlistItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        movie_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+    List:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+          description: The owner, Identity users.id
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        is_public:
+          type: boolean
+        contains_movie:
+          type: boolean
+          description: Only on GET /api/lists?movie_id=
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ListDetail:
+      allOf:
+        - $ref: '#/components/schemas/List'
+        - type: object
+          properties:
+            movie_ids:
+              type: array
+              description: Catalog movies.id, in the order they were added
+              items:
+                type: string
+                format: uuid
+    ListItem:
+      type: object
+      properties:
+        list_id:
+          type: string
+          format: uuid
+        movie_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
     PublicList:
       type: object
       properties:
@@ -156,15 +1092,66 @@ components:
         updated_at:
           type: string
           format: date-time
-    Meta:
+    HistoryEntry:
       type: object
       properties:
-        current_page:
+        id:
+          type: string
+          format: uuid
+        movie_id:
+          type: string
+          format: uuid
+        watched_at:
+          type: string
+          format: date-time
+    Stats:
+      type: object
+      properties:
+        reviews:
           type: integer
-        last_page:
+        ratings:
           type: integer
-        total:
-          type: integer
+        sentiment:
+          type: object
+          description: Every key is always present
+          properties:
+            positive:
+              type: integer
+            neutral:
+              type: integer
+            negative:
+              type: integer
+            not_analyzed:
+              type: integer
+        most_watched:
+          type: array
+          description: Top 10 by watch history entries, most first
+          items:
+            type: object
+            properties:
+              movie_id:
+                type: string
+                format: uuid
+              watches:
+                type: integer
+        highest_rated:
+          type: array
+          description: Top 10 by average score, only movies with at least 3 ratings; ties = more ratings first
+          items:
+            type: object
+            properties:
+              movie_id:
+                type: string
+                format: uuid
+              average:
+                type: number
+              ratings:
+                type: integer
+        movie_counts:
+          type: object
+          description: movie_id => watch history entries + ratings, for the 200 most active movies ({} when empty)
+          additionalProperties:
+            type: integer
   responses:
     Unauthenticated:
       description: Missing, invalid or expired token
@@ -172,23 +1159,111 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+          example:
+            message: Unauthenticated.
     Forbidden:
       description: Authenticated but not allowed
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+          example:
+            message: This action is unauthorized.
     NotFound:
       description: The resource does not exist
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+          example:
+            message: Review not found.
     ValidationFailed:
       description: Validation failed or a business rule is broken
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+          example:
+            message: The given data was invalid.
+            errors:
+              movie_id: [The movie id field must be a valid UUID.]
+    OneReview:
+      description: The review
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                $ref: '#/components/schemas/Review'
+          example:
+            data: {id: 0193a7d1-6666-7aaa-8bbb-000000000400, user_id: 0193a7c0-1111-7aaa-8bbb-000000000001, movie_id: 0193a7c1-3333-7aaa-8bbb-000000000100, body: 'Loved the ending, the soundtrack is amazing.', author_score: 5, sentiment_label: null, sentiment_score: null, created_at: '2026-11-03T18:20:00Z', updated_at: '2026-11-03T18:20:00Z'}
+    ReviewPage:
+      description: One page of reviews
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Review'
+              meta:
+                $ref: '#/components/schemas/Meta'
+          example:
+            data:
+              - {id: 0193a7d1-6666-7aaa-8bbb-000000000400, user_id: 0193a7c0-1111-7aaa-8bbb-000000000001, movie_id: 0193a7c1-3333-7aaa-8bbb-000000000100, body: 'Loved the ending, the soundtrack is amazing.', author_score: 5, sentiment_label: positive, sentiment_score: 0.9731, created_at: '2026-11-03T18:20:00Z', updated_at: '2026-11-03T18:20:00Z'}
+            meta: {current_page: 1, last_page: 1, total: 1}
+    OneAdminReview:
+      description: The admin review
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                $ref: '#/components/schemas/AdminReview'
+          example:
+            data: {id: 0193a7d1-6666-7aaa-8bbb-000000000400, user_id: 0193a7c0-1111-7aaa-8bbb-000000000001, movie_id: 0193a7c1-3333-7aaa-8bbb-000000000100, body: 'Worst ending ever, I want my two hours back.', author_score: 1, sentiment_label: negative, sentiment_score: 0.9412, created_at: '2026-11-03T18:20:00Z', updated_at: '2026-11-03T18:20:00Z', is_hidden: true, author_blocked: false}
+    OneWatchlistItem:
+      description: The watchlist item (201 when added, 200 when it was already there)
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                $ref: '#/components/schemas/WatchlistItem'
+          example:
+            data: {id: 0193a7d0-5555-7aaa-8bbb-000000000300, movie_id: 0193a7c1-3333-7aaa-8bbb-000000000100, created_at: '2026-11-03T18:20:00Z'}
+    OneList:
+      description: The list
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                $ref: '#/components/schemas/List'
+          example:
+            data: {id: 0193a7d2-7777-7aaa-8bbb-000000000500, user_id: 0193a7c0-1111-7aaa-8bbb-000000000001, title: Best of Nolan, description: Mind benders, is_public: true, created_at: '2026-11-03T18:20:00Z', updated_at: '2026-11-03T18:20:00Z'}
+    PublicListPage:
+      description: One page of public lists
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PublicList'
+              meta:
+                $ref: '#/components/schemas/Meta'
+          example:
+            data:
+              - {id: 0193a7d2-7777-7aaa-8bbb-000000000500, user_id: 0193a7c0-1111-7aaa-8bbb-000000000001, title: Best of Nolan, description: My picks., movie_count: 6, first_movie_ids: [0193a7c1-3333-7aaa-8bbb-000000000100, 0193a7c1-3333-7aaa-8bbb-000000000101, 0193a7c1-3333-7aaa-8bbb-000000000102, 0193a7c1-3333-7aaa-8bbb-000000000103], created_at: '2026-11-14T18:00:00Z', updated_at: '2026-11-14T18:00:00Z'}
+            meta: {current_page: 1, last_page: 1, total: 1}
 security:
   - bearerAuth: []
