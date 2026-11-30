@@ -150,8 +150,8 @@ resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js
 - **Movie cards** (1339): always `<x-movie-card>`, never a card of your own. Its bookmark needs the page's watchlist
   state: `use LoadsWatchlistState` (with `WithServiceFallback`) and pass `'watchlist' => $this->watchlistFor($movies)`
   to the view, then `:watchlist="$watchlist"` to every card: one Engagement call for the whole page. Add
-  `:bookmark-key="'…-'"` when one component can show the same movie twice, `:eager="true"` on the first ~6 visible
-  posters of a page, and `:bookmark="false"` only where the page already has its own watchlist action.
+  `:bookmark-key="'…-'"` when one component can show the same movie twice, and `:bookmark="false"` only where the
+  page already has its own watchlist action.
 - **TMDB images:** build poster, backdrop and profile URLs with `App\Services\TmdbImage::url($path, 'w342')` (size
   from TMDB: `w185`, `w342`, `w780`, `original`…). Never build `image.tmdb.org` URLs by hand.
 
