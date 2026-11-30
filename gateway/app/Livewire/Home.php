@@ -19,6 +19,12 @@ class Home extends Component
 
     private const SECTIONS = ['popular', 'upcoming'];
 
+    private const FEATURED_TRIES = 3;
+
+    public ?array $featured = null;
+
+    public bool $featuredChecked = false;
+
     public array $movies = ['popular' => [], 'upcoming' => []];
 
     public array $page = ['popular' => 0, 'upcoming' => 0];
@@ -47,13 +53,43 @@ class Home extends Component
             $down = $this->unavailable[$section] ?? null;
         }
 
+        $this->loadFeatured();
+
         $loggedIn = app(AuthSession::class)->check();
 
         if ($loggedIn) {
             $this->loadWatchlistStates();
         }
 
-        return view('livewire.home', ['loggedIn' => $loggedIn]);
+        return view('livewire.home', ['loggedIn' => $loggedIn])
+            ->layoutData(['overlayHeader' => $this->featured !== null]);
+    }
+
+    private function loadFeatured(): void
+    {
+        if ($this->featuredChecked || $this->movies['popular'] === []) {
+            return;
+        }
+
+        foreach (array_slice($this->movies['popular'], 0, self::FEATURED_TRIES) as $card) {
+            try {
+                $movie = $this->fromService('featured', fn () => app(CatalogClient::class)->movie($card['id']));
+            } catch (ServiceRequestException) {
+                continue;
+            }
+
+            if ($movie === null) {
+                return;
+            }
+
+            if ($movie['backdrop_url'] !== null) {
+                $this->featured = $movie;
+
+                break;
+            }
+        }
+
+        $this->featuredChecked = true;
     }
 
     public function loadMore(string $section): void

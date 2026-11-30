@@ -7,13 +7,11 @@ use App\Livewire\Concerns\WithServiceFallback;
 use App\Services\AuthSession;
 use App\Services\Clients\IdentityClient;
 use App\Services\Clients\SocialClient;
-use App\Services\DisplayTime;
+use App\Services\MovieNightSchedule;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
-use MoviePlatform\Common\MovieNights\MovieNightStatus;
-use MoviePlatform\Common\MovieNights\ParticipantStatus;
 
 #[Title('My movie nights')]
 class MovieNights extends Component
@@ -42,16 +40,8 @@ class MovieNights extends Component
         $hosts = collect($this->fromService('hosts', fn () => $identity->users($nights->pluck('host_id')->unique()->values()->all()), []))
             ->keyBy('id');
 
-        [$past, $coming] = $nights->partition(fn (array $night) => DisplayTime::fromService($night['scheduled_at'])->isPast());
-
-        [$invitations, $upcoming] = $coming->partition(fn (array $night) => $night['host_id'] !== $userId
-            && ParticipantStatus::tryFrom($night['my_status']) === ParticipantStatus::Pending
-            && MovieNightStatus::tryFrom($night['status']) === MovieNightStatus::Open);
-
         return view('livewire.social.movie-nights', [
-            'invitations' => $invitations->values(),
-            'upcoming' => $upcoming->values(),
-            'past' => $past->reverse()->values(),
+            ...MovieNightSchedule::split($nights->all(), $userId),
             'hosts' => $hosts,
             'userId' => $userId,
             'lastPage' => $result['meta']['last_page'] ?? 1,

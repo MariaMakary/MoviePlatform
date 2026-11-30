@@ -1,13 +1,12 @@
+@unless ($movies[$section] === [] && ! $this->isUnavailable($section) && ! $this->hasMore($section))
 <section aria-labelledby="{{ $section }}-title" class="space-y-4">
     <div>
-        <h2 id="{{ $section }}-title" class="text-xl font-bold text-fg sm:text-2xl">{{ $title }}</h2>
+        <h2 id="{{ $section }}-title" class="text-2xl font-bold text-fg sm:text-3xl">{{ $title }}</h2>
         <p class="text-sm text-muted">{{ $subtitle }}</p>
     </div>
 
     @if ($movies[$section] === [] && $this->isUnavailable($section))
         <x-service-unavailable :service="$unavailable[$section]" :retry="true" />
-    @elseif ($movies[$section] === [] && ! $this->hasMore($section))
-        <x-empty-state title="No movies to show yet" description="Come back a bit later." />
     @else
         @php($more = $this->hasMore($section) && ! $this->isUnavailable($section) ? "loadMore('{$section}')" : null)
 
@@ -31,3 +30,4 @@
         @endif
     @endif
 </section>
+@endunless

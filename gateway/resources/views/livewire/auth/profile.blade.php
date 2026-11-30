@@ -1,5 +1,12 @@
 <div class="mx-auto max-w-2xl space-y-6">
-    <h1 class="text-2xl font-bold tracking-tight text-fg">My profile</h1>
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h1 class="text-2xl font-bold tracking-tight text-fg">My profile</h1>
+        <a href="{{ route('users.show', app(\App\Services\AuthSession::class)->user()['id']) }}"
+           class="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-cerulean-light hover:underline">
+            <svg class="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0"/></svg>
+            View public profile
+        </a>
+    </div>
 
     @if ($this->isUnavailable('identity'))
         <x-service-unavailable :service="$unavailable['identity']" :retry="true" />

@@ -12,21 +12,19 @@
          destroy() { clearInterval(this.timer); },
      }"
      x-on:click.outside="$wire.expanded && $wire.close()" x-on:keydown.escape.window="$wire.expanded && $wire.close()">
-    <button type="button" wire:click="toggle" class="relative rounded-full p-2 text-muted hover:bg-surface-2 hover:text-fg"
+    <button type="button" wire:click="toggle" class="header-icon"
             aria-label="Notifications{{ $count ? " ({$count} unread)" : '' }}" aria-haspopup="true" aria-expanded="{{ $expanded ? 'true' : 'false' }}">
-        <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/>
+        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/>
         </svg>
 
         @if ($count)
-            <span class="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-neon-rose px-1 text-[10px] font-bold text-jet" aria-hidden="true">
-                {{ $count > 99 ? '99+' : $count }}
-            </span>
+            <span class="absolute top-[11px] right-3 h-2 w-2 rounded-full bg-neon-rose ring-2 ring-jet" aria-hidden="true"></span>
         @endif
     </button>
 
     @if ($expanded)
-        <div class="fixed inset-x-4 top-16 z-50 mt-2 overflow-hidden rounded-xl border border-line bg-jet shadow-xl shadow-black/40 sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:w-96">
+        <div class="fixed inset-x-4 top-[4.5rem] z-50 overflow-hidden rounded-2xl border border-line bg-surface-2 shadow-xl shadow-black/40 sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-96">
             <div class="flex items-center justify-between border-b border-line px-4 py-3">
                 <p class="text-sm font-semibold text-fg">Notifications</p>
                 @if ($count)
@@ -46,7 +44,7 @@
                 </div>
             @endif
 
-            <a href="{{ route('notifications') }}" class="block border-t border-line px-4 py-3 text-center text-sm font-medium text-cerulean-light hover:bg-surface-2 hover:text-fg">
+            <a href="{{ route('notifications') }}" class="block border-t border-line px-4 py-3 text-center text-sm font-medium text-cerulean-light hover:bg-surface-1 hover:text-fg">
                 See all notifications
             </a>
         </div>

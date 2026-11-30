@@ -10,8 +10,8 @@ services. Sessions and cache are in Redis (`predis`).
 app/Livewire/<Module>/         Auth, Catalog, Engagement, Social, Intelligence, Notifications, Admin
 app/Services/Clients/          BaseClient + one client per service (IdentityClient, CatalogClient, …)
 app/Services/Aggregators/      combine several services for one page (e.g. MoviePageAggregator)
-resources/views/components/    shared: x-logo, x-nav-link, x-date, x-flash, x-movie-card, x-movie-row (+ .item), x-rating-stars, x-avatar, x-button, x-input, x-modal, x-empty-state, x-service-unavailable, x-error-page, x-search-spinner, x-icons.star / bookmark / plus / weather
-resources/views/layouts/       app.blade.php (navbar, flash area, footer) + partials/ (navigation, search, user-menu, notification-bell, footer)
+resources/views/components/    shared: x-logo, x-nav-link, x-skip-link, x-date, x-date-block, x-flash, x-movie-card, x-movie-row (+ .item), x-rating-stars, x-avatar, x-button, x-input, x-modal, x-empty-state, x-service-unavailable, x-error-page, x-search-spinner, x-icons.star / bookmark / plus / weather
+resources/views/layouts/       app.blade.php (header, phone tab bar, flash area, footer) + partials/ (navigation, account-menu, footer)
 resources/views/livewire/<module>/
 resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js)
 ```
@@ -80,8 +80,17 @@ resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js
 - Always reuse the shared layout and Blade components. Escape output with `{{ }}`, never `{!! !!}` with user input.
   Every component, with its props and example data, is shown at **http://localhost:8000/dev/components** (only when
   `APP_ENV=local`). Check it before building UI; add a section there when you add a shared component.
-- **Responsive** (375, 768 and 1280 px, no horizontal page scroll): the navbar shows its links from `xl` (1280 px),
-  the search box from `2xl` (a search icon in between) and below `xl` the menu button. Wrap a table in
+- **Header and tab bar** (1337, "Cinema overlay"): from `md` the header shows Home, Movie nights, Lists and People
+  (guests: Home, Lists, Movie nights, Cinemas), then search, the bell and the avatar, whose menu
+  (`partials/account-menu`) holds every other page. Below `md` a bottom tab bar (Home, Nights, Lists, People, You)
+  takes over; "You" opens the same menu as a sheet. Round 44 px icon buttons in the header use the `header-icon`
+  class. The header is solid by default. A page that opens with a backdrop passes
+  `->layoutData(['overlayHeader' => true])` from `render()`, puts `data-header-backdrop` on that backdrop and draws
+  its own containers with `page-container` (the layout's `<main>` has none then): the header sits transparent on the
+  image and turns solid once you scroll past it. `'hideTabBar' => true` removes the tab bar on a page that has its own
+  bottom bar (the movie page). Home and the movie page do both.
+- **Responsive** (375, 768 and 1280 px, no horizontal page scroll): `page-container` is the page width and side
+  padding (`max-w-7xl`, 16/24/32 px). Wrap a table in
   `relative overflow-x-auto` and give it a `min-w-[…]`, so it scrolls instead of squeezing (`relative` keeps an
   `sr-only` header such as "Actions" inside the scroll box; without it, that header widens the page). Text a user typed (titles, bios,
   descriptions, reviews, messages) gets `wrap-anywhere`, so a long word or link breaks instead of widening the page.
@@ -146,7 +155,14 @@ resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js
 - **Answering an invitation:** `use AnswersInvitations` and call `answer(nightId, 'accepted' | 'declined')` from the
   view. It calls Social's RSVP, puts Social's message in `$answerError` when it refuses (night no longer open…) or is
   down, and on success flashes a toast and redirects to `afterAnswerUrl()`, which the component defines. Used by "My
-  movie nights" (pending invitations) and the night page (change of mind while the night is open).
+  movie nights" (pending invitations), the night page (change of mind while the night is open) and "Up next".
+- **Splitting movie nights:** `App\Services\MovieNightSchedule::split($nights, $userId)` sorts Social's list into
+  `invitations` (open, pending, not yours), `upcoming` and `past` (newest first); `going($upcoming, $userId)` keeps the
+  nights you host or accepted and that aren't cancelled. Show a night's date with `<x-date-block :value="…" />`.
+- **Home** (1338, `App\Livewire\Home`): the featured movie is the first Popular movie with a backdrop (up to 3
+  Catalog detail calls, once per visit); "Up next" (`App\Livewire\Social\UpNext`, members only, lazy) shows the next
+  night you're going to and the latest invitation, an empty state only to members who were never in a movie night,
+  and nothing to members with past nights but none planned.
 - **Add to calendar:** `<livewire:intelligence.add-to-calendar>` takes the event's fields: `title`, `start` (a
   service's UTC date-time, or a `Y-m-d` date with `:all-day="true"`), and optional `description`, `location` and `url`
   (`docs/api/intelligence.md`, "Calendar"). It offers an `.ics` download and a Google Calendar link through
