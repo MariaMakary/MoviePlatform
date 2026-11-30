@@ -89,6 +89,12 @@ class EngagementClient extends BaseClient
         return $this->get('/api/lists/public', array_filter(['q' => $search, 'page' => $page, 'per_page' => $perPage]));
     }
 
+    /** The public lists containing a movie (task 1328), same cards as publicLists(): `{data, meta}`, newest first. */
+    public function movieLists(string $movieId, int $page = 1, int $perPage = 20): array
+    {
+        return $this->get('/api/movies/'.rawurlencode($movieId).'/lists', ['page' => $page, 'per_page' => $perPage]);
+    }
+
     public function lists(int $page = 1, int $perPage = 20, ?string $movieId = null): array
     {
         return $this->get('/api/lists', array_filter(['page' => $page, 'per_page' => $perPage, 'movie_id' => $movieId]));
