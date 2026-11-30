@@ -105,8 +105,12 @@ abstract class BaseClient
             throw ValidationException::withMessages(['form' => [$response->json('message') ?? 'Too many attempts. Try again later.']]);
         }
 
+        // The service answered, so it is up: only this call failed (e.g. Intelligence's 503 when the weather API is
+        // down). Its other endpoints are still tried in this request.
         if ($response->serverError()) {
-            throw $this->unavailable($method, $path, null, $response->status());
+            Log::warning("{$this->name()} service error", ['method' => $method, 'path' => $path, 'status' => $response->status()]);
+
+            throw new ServiceUnavailable($this->name());
         }
 
         throw new ServiceRequestException($this->name(), $response->status(), $response->json('message') ?? 'Request failed.');
@@ -134,14 +138,14 @@ abstract class BaseClient
         return $request;
     }
 
-    private function unavailable(string $method, string $path, ?Throwable $previous, ?int $status = null): ServiceUnavailable
+    /** No connection or a timeout: the service is down, so it is skipped for the rest of this request. */
+    private function unavailable(string $method, string $path, ConnectionException $previous): ServiceUnavailable
     {
         if ($this->outages()->markDown($this->service)) {
             Log::warning("{$this->name()} service unavailable", [
                 'method' => $method,
                 'path' => $path,
-                'status' => $status,
-                'error' => $previous?->getMessage(),
+                'error' => $previous->getMessage(),
             ]);
         }
 
