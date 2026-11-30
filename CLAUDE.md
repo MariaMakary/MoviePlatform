@@ -14,7 +14,7 @@ the details for that part.
 | `services/social` | 8004 | Follows, profiles, privacy, activity feed, movie nights, chat rooms | Joe · Maria |
 | `services/intelligence` | 8005 | Recommendations, sentiment, weather, calendar | Joe |
 | `services/notification` | 8006 | User notifications | Joe |
-| `packages/common` | – | Shared technical code (`secret()`, JWT guard and middleware, later events and health) | everyone |
+| `packages/common` | – | Shared technical code: auth (`secret()`, JWT guard, `jwt` / `admin` / `service` / `throttle` middleware, `Role`), events (RabbitMQ publisher and consumer, `InternalClient`), health checks, seeding (`DemoData`), testing helpers and enums used by several projects | everyone |
 
 **Tasks rotate:** over the five sprints everyone works in every service, so the whole team understands the whole
 system. Who does a task is on the board.
@@ -46,6 +46,10 @@ Auth: **JWT RS256**, signed by Identity, verified in every service. PHP 8.2+ on 
 | publish or consume an event | `docs/events.md` |
 | write a migration or a model | `docs/database.md` and the service's ERD in `docs/erd/<service>-erd.drawio` |
 | touch shared code | `packages/common/README.md` |
+| touch secrets, rate limits, Blade output or uploads | `docs/security.md` (what protects the platform, gitleaks, the last results) |
+| change a page's fallback or the event consumer | `docs/resilience.md` (what each page does when a service stops, event delivery, the last results) |
+| add or change demo data | `seeds/demo.json` (the only source; see Running) |
+| build a page | `docs/design/mockups/README.md` (the mockup of each UI task) and `gateway/CLAUDE.md` |
 | set up or run the project | `README.md` |
 
 ## Running
@@ -63,6 +67,15 @@ seeds its own database from it, read with `MoviePlatform\Common\Seeding\DemoData
 never a real user's. Rows another service makes from events
 (feed, notifications, taste profiles) are built by replaying the events through that service's own code, never copied.
 A new table that a page shows gets its demo rows in the same PR.
+
+**Tests:** in each service `vendor/bin/phpunit` (Docker and `php artisan migrate` first: they run on the real
+PostgreSQL database); in `packages/common` `composer test`, then `vendor/bin/phpunit` in a Lumen service that uses the
+change (e.g. Identity). The Gateway has no automated tests: each task's "Done when" is checked by hand in the browser.
+GitHub Actions runs the same suites on every PR (`.github/workflows/tests.yml`).
+
+**Admin login for browser checks:** `admin@kaia.com`, created by Identity's `AdminSeeder`
+(`php artisan db:seed --class=AdminSeeder`, `README.md` step 5). Its password is in `secrets/admin_password` on your
+laptop: never write it in a file, a commit, a PR or a chat.
 
 ## Git workflow
 

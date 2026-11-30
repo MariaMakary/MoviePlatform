@@ -3,6 +3,7 @@
 namespace App\Livewire\Engagement;
 
 use App\Exceptions\ServiceRequestException;
+use App\Livewire\Concerns\LoadsListPosters;
 use App\Livewire\Concerns\WithServiceFallback;
 use App\Services\AuthSession;
 use App\Services\Clients\CatalogClient;
@@ -18,6 +19,7 @@ use Livewire\Component;
 #[Title('Browse lists')]
 class BrowseLists extends Component
 {
+    use LoadsListPosters;
     use WithServiceFallback;
 
     private const PER_PAGE = 20;
@@ -52,7 +54,7 @@ class BrowseLists extends Component
         return view('livewire.engagement.browse-lists', [
             'lists' => $lists,
             'owners' => $this->owners($identity, array_column($lists, 'user_id')),
-            'posters' => $this->posters($catalog, array_merge(...array_column($lists, 'first_movie_ids') ?: [[]])),
+            'posters' => $this->listPosters($catalog, $lists),
             'lastPage' => $result['meta']['last_page'] ?? 1,
             'total' => $result['meta']['total'] ?? 0,
             'loggedIn' => $auth->check(),
@@ -69,13 +71,5 @@ class BrowseLists extends Component
         }
 
         return array_column($users, null, 'id');
-    }
-
-    /** Movie id => poster URL, for every collage of the page. Catalog down: the cards still show, without posters. */
-    private function posters(CatalogClient $catalog, array $movieIds): array
-    {
-        $cards = $this->fromService('posters', fn () => $catalog->movies(array_values(array_unique($movieIds))), []);
-
-        return array_column($cards, 'poster_url', 'id');
     }
 }

@@ -1,5 +1,5 @@
 <div wire:ignore data-cinema-map data-fallback-lat="{{ $fallback['lat'] }}" data-fallback-lng="{{ $fallback['lng'] }}"
-     data-radius="{{ $radius }}" class="space-y-4">
+     data-radius="{{ $radius }}" class="cinema-map space-y-4">
     <header>
         <h1 class="text-2xl font-bold text-fg">Cinemas near me</h1>
         <p data-map-status role="status" aria-live="polite" class="mt-1 text-sm text-muted">Finding your location…</p>
@@ -23,15 +23,17 @@
         </x-button>
     </div>
 
+    {{-- Phones: the map above the list (1341) --}}
     <div class="grid gap-4 lg:grid-cols-3">
         {{-- isolate: keeps Leaflet's high z-indexes under the sticky navbar --}}
-        <div data-map class="isolate h-[70vh] min-h-80 overflow-hidden rounded-2xl border border-line bg-surface-1 lg:col-span-2"
+        <div data-map class="isolate h-[45vh] min-h-80 overflow-hidden rounded-2xl border border-line bg-jet lg:col-span-2 lg:h-[70vh]"
              role="region" aria-label="Map of cinemas near you"></div>
 
-        <aside class="flex max-h-[70vh] min-h-48 flex-col overflow-hidden rounded-2xl border border-line bg-surface-1"
+        <aside class="flex min-h-48 flex-col overflow-hidden rounded-2xl border border-line bg-surface-1 lg:max-h-[70vh]"
                aria-labelledby="cinemas-heading">
             <div class="border-b border-line px-4 py-3">
-                <h2 id="cinemas-heading" class="text-sm font-semibold text-fg">Cinemas within {{ $radius / 1000 }} km</h2>
+                <h2 id="cinemas-heading" class="text-lg font-bold text-fg">Cinemas within {{ $radius / 1000 }} km</h2>
+                <p class="text-sm text-muted">Click one to find it on the map.</p>
                 <p data-cinemas-status role="status" aria-live="polite" class="mt-0.5 text-sm text-muted">Waiting for your location…</p>
                 <x-button variant="ghost" size="sm" class="mt-3" data-cinemas-retry hidden>Try again</x-button>
             </div>

@@ -136,6 +136,33 @@ class MovieListTest extends TestCase
         $this->assertSame('Title fixed by an admin', $card['title']);
     }
 
+    public function test_an_existing_movie_takes_the_lists_current_rating(): void
+    {
+        // Imported with no votes yet (0), rated since on TMDB: the card must not keep showing 0.0 (task 1332).
+        $movie = Movie::factory()->create(['tmdb_id' => 900500101, 'vote_average' => 0]);
+        $title = $movie->title;
+
+        $this->get('/api/movies/popular')->seeStatusCode(200);
+
+        $movie->refresh();
+        $this->assertSame('7.3', $movie->vote_average);
+        $this->assertSame($title, $movie->title, 'Only the rating comes from the list.');
+        $this->assertSame(7.3, $this->body()['data'][0]['vote_average']);
+    }
+
+    public function test_an_edited_movie_or_a_list_without_rating_keeps_the_saved_rating(): void
+    {
+        $edited = Movie::factory()->create(['tmdb_id' => 900500101, 'vote_average' => 6.0, 'is_edited' => true]);
+        $unrated = Movie::factory()->create(['tmdb_id' => 900599999, 'vote_average' => 6.5]);
+        $this->upcoming = [$this->tmdbMovie(900599999, ['vote_average' => null, 'release_date' => '2099-01-01'])];
+
+        $this->get('/api/movies/popular')->seeStatusCode(200);
+        $this->get('/api/movies/upcoming')->seeStatusCode(200);
+
+        $this->assertSame('6.0', $edited->refresh()->vote_average);
+        $this->assertSame('6.5', $unrated->refresh()->vote_average);
+    }
+
     public function test_upcoming_keeps_only_future_release_dates(): void
     {
         $tomorrow = Carbon::tomorrow('UTC')->toDateString();
@@ -153,6 +180,24 @@ class MovieListTest extends TestCase
         $this->assertSame(Movie::whereIn('tmdb_id', [900600001, 900600005])->orderBy('tmdb_id')->pluck('id')->all(), $ids);
         $this->assertSame(['current_page' => 1, 'last_page' => 3, 'total' => 57], $this->body()['meta']);
         $this->assertSame(0, Movie::whereIn('tmdb_id', [900600002, 900600003, 900600004])->count(), 'Past movies must not be created.');
+    }
+
+    public function test_upcoming_hides_a_movie_whose_saved_date_is_already_past(): void
+    {
+        // TMDB's US date is still to come, but the movie (released earlier elsewhere) is saved with a past date,
+        // which is what its card shows: it must not appear in Upcoming (task 1334).
+        $later = Carbon::today('UTC')->addWeek()->toDateString();
+        $released = Movie::factory()->create(['tmdb_id' => 900600020, 'release_date' => Carbon::yesterday('UTC')->toDateString()]);
+        $coming = Movie::factory()->create(['tmdb_id' => 900600021, 'release_date' => $later]);
+        $this->upcoming = [
+            $this->tmdbMovie(900600020, ['release_date' => $later]),
+            $this->tmdbMovie(900600021, ['release_date' => $later]),
+        ];
+
+        $this->get('/api/movies/upcoming')->seeStatusCode(200);
+
+        $this->assertSame([$coming->id], array_column($this->body()['data'], 'id'));
+        $this->assertNotContains($released->id, array_column($this->body()['data'], 'id'));
     }
 
     public function test_upcoming_page_2(): void

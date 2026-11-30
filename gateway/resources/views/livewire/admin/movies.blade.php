@@ -98,10 +98,11 @@
                 <div>
                     <label for="overview" class="block text-sm font-medium text-fg">Overview</label>
                     <textarea id="overview" wire:model="overview" rows="4" maxlength="5000"
+                              @error('overview') aria-invalid="true" aria-describedby="overview-error" @enderror
                               @class(['mt-1 block w-full rounded-lg border bg-surface-1 px-3 py-2 text-sm text-fg placeholder-subtle focus:ring-[1.5px] focus:ring-neon-rose/75 focus:outline-none',
                                       'border-line-strong' => ! $errors->has('overview'), 'border-neon-rose' => $errors->has('overview')])></textarea>
                     @error('overview')
-                        <p class="mt-1 text-sm text-neon-rose">{{ $message }}</p>
+                        <p id="overview-error" class="mt-1 text-sm text-neon-rose">{{ $message }}</p>
                     @enderror
                 </div>
 
@@ -128,21 +129,21 @@
                         <x-service-unavailable :service="$unavailable['genres']" compact class="mt-1" />
                     @else
                         <div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                            @php($genresInvalid = $errors->has('genre_ids') || $errors->has('genre_ids.*'))
                             @foreach ($genres as $genre)
                                 <label wire:key="genre-{{ $genre['id'] }}" class="flex items-center gap-2 text-sm text-fg">
+                                    {{-- The first box carries the group's error, so focus lands on the group (1362) --}}
                                     <input type="checkbox" value="{{ $genre['id'] }}" wire:model="genre_ids"
+                                           @if ($genresInvalid && $loop->first) aria-invalid="true" aria-describedby="genre_ids-error" @endif
                                            class="h-4 w-4 rounded border-line-strong bg-surface-1 text-cerulean focus:ring-cerulean">
                                     {{ $genre['name'] }}
                                 </label>
                             @endforeach
                         </div>
                     @endif
-                    @error('genre_ids')
-                        <p class="mt-1 text-sm text-neon-rose">{{ $message }}</p>
-                    @enderror
-                    @error('genre_ids.*')
-                        <p class="mt-1 text-sm text-neon-rose">{{ $message }}</p>
-                    @enderror
+                    @if ($errors->has('genre_ids') || $errors->has('genre_ids.*'))
+                        <p id="genre_ids-error" class="mt-1 text-sm text-neon-rose">{{ $errors->first('genre_ids') ?: $errors->first('genre_ids.*') }}</p>
+                    @endif
                 </fieldset>
 
                 <p class="text-xs text-subtle">Saving marks the movie as edited: the TMDB sync will no longer change these fields.</p>

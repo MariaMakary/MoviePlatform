@@ -7,6 +7,7 @@ servers:
   - url: http://127.0.0.1:8003
 tags:
   - name: Health
+  - name: Lists
 paths:
   /api/health:
     get:
@@ -26,6 +27,67 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Health'
+  /api/movies/{id}/lists:
+    get:
+      tags: [Lists]
+      summary: The public lists that contain a movie (the movie page's "In lists")
+      description: Same lists and fields as GET /api/lists/public (public, author not blocked, newest first); private lists never appear.
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Catalog movie id
+          schema:
+            type: string
+            format: uuid
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: One page of public lists
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PublicList'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+              example:
+                data:
+                  - id: 0193a7d2-7777-7aaa-8bbb-000000000500
+                    user_id: 0193a7c0-1111-7aaa-8bbb-000000000001
+                    title: Best superhero films
+                    description: null
+                    movie_count: 14
+                    first_movie_ids:
+                      - 0193a7c1-3333-7aaa-8bbb-000000000100
+                      - 0193a7c1-3333-7aaa-8bbb-000000000101
+                      - 0193a7c1-3333-7aaa-8bbb-000000000102
+                      - 0193a7c1-3333-7aaa-8bbb-000000000103
+                    created_at: '2026-11-14T18:00:00Z'
+                    updated_at: '2026-11-14T18:00:00Z'
+                meta:
+                  current_page: 1
+                  last_page: 1
+                  total: 1
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
 components:
   securitySchemes:
     bearerAuth:
@@ -65,6 +127,35 @@ components:
             type: array
             items:
               type: string
+    PublicList:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+          description: Identity user id of the author
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        movie_count:
+          type: integer
+        first_movie_ids:
+          type: array
+          description: At most 4 Catalog movie ids, in the list's order, for the poster collage
+          items:
+            type: string
+            format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
     Meta:
       type: object
       properties:

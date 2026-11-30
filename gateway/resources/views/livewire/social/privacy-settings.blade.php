@@ -16,14 +16,15 @@
         <form wire:submit="save" class="space-y-4 rounded-2xl border border-line bg-surface-1 p-6">
             @foreach ($labels as $key => [$label, $shown, $hidden])
                 <label class="flex cursor-pointer items-start gap-3" wire:key="setting-{{ $key }}">
-                    <input type="checkbox" wire:model.live="settings.{{ $key }}" class="mt-0.5 h-4 w-4 rounded border-line-strong bg-surface-1 text-cerulean focus:ring-cerulean">
+                    <input type="checkbox" wire:model.live="settings.{{ $key }}" class="mt-0.5 h-4 w-4 rounded border-line-strong bg-surface-1 text-cerulean focus:ring-cerulean"
+                           @error("settings.$key") aria-invalid="true" aria-describedby="setting-{{ $key }}-error" @enderror>
                     <span>
                         <span class="block text-sm font-medium text-fg">{{ $label }}</span>
                         <span class="block text-sm text-muted">{{ $settings[$key] ? $shown : $hidden }}</span>
                     </span>
                 </label>
                 @error("settings.$key")
-                    <p class="text-sm text-neon-rose">{{ $message }}</p>
+                    <p id="setting-{{ $key }}-error" class="text-sm text-neon-rose">{{ $message }}</p>
                 @enderror
             @endforeach
 

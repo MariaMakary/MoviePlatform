@@ -6,6 +6,7 @@ $uuid = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]
 
 $router->get('/movies/{id}/rating-summary', 'Api\RatingController@summary');
 $router->get('/movies/{id}/reviews', 'Api\ReviewController@forMovie');
+$router->get('/movies/{id}/lists', 'Api\ListController@forMovie');
 $router->get('/users/{id}/reviews', 'Api\ReviewController@forUser');
 
 $router->get('/lists/public', 'Api\ListController@publicLists');
