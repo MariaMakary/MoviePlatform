@@ -27,13 +27,17 @@ class ListService
             ->orderByDesc('id');
     }
 
-    /** Every public list of non-blocked authors, newest first, optionally matching a title. */
-    public function publicLists(?string $search): Builder
+    /**
+     * Every public list of non-blocked authors, newest first, optionally matching a title or containing a movie
+     * (the movie page's "In lists", task 1328).
+     */
+    public function publicLists(?string $search, ?string $movieId = null): Builder
     {
         $search = trim((string) $search);
 
         return MovieList::publiclyVisible()
             ->when($search !== '', fn (Builder $query) => $query->where('title', 'ILIKE', '%'.$this->escapeLike($search).'%'))
+            ->when($movieId !== null, fn (Builder $query) => $query->whereHas('items', fn (Builder $items) => $items->where('movie_id', $movieId)))
             ->withCount('items as movie_count')
             // In the order of the list page (oldest first), so the collage shows the list's first movies.
             ->selectRaw("(select coalesce(json_agg(first.movie_id), '[]') from (select movie_id from list_movie where list_id = lists.id order by created_at, movie_id limit ?) as first) as first_movie_ids", [self::COLLAGE_SIZE])

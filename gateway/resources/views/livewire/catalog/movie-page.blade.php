@@ -136,9 +136,9 @@
             </section>
         @endif
 
-        {{-- Sections from later sprints: replace each x-reserved with its Livewire component --}}
+        {{-- Each section loads and falls back on its own; In lists is hidden when the movie is in no public list. --}}
         <livewire:engagement.movie-reviews :movie-id="$movie['id']" :key="'reviews-'.$movie['id']" />
-        <x-reserved id="lists-section" title="In lists" subtitle="Lists that include this movie." />         {{-- Sprint 3 --}}
+        <livewire:engagement.movie-lists :movie-id="$movie['id']" :key="'in-lists-'.$movie['id']" />
         <livewire:catalog.similar-movies :movie-id="$movie['id']" :key="'similar-'.$movie['id']" lazy />
     @endif
 </div>

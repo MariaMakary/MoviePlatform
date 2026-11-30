@@ -426,6 +426,31 @@ first. Private lists never appear, not even the caller's own.
 
 **Errors:** `422` `q` longer than 150 characters
 
+### GET /api/movies/{id}/lists
+
+The public lists that contain this movie, for the "In lists" block of the movie page (task 1328). Same lists and same
+fields as `GET /api/lists/public`: `is_public = true`, author not blocked, newest first. Private lists never appear,
+not even the caller's own.
+
+**Who:** guest
+
+**Request:** `id` (path, a Catalog movie id, UUID); `page`, `per_page` as above (default 20, max 100)
+
+**Response** `200`: as in `GET /api/lists/public`
+
+```json
+{
+  "data": [
+    {"id": "0193a7d2-7777-7aaa-8bbb-000000000500", "user_id": "0193a7c0-1111-7aaa-8bbb-000000000001", "title": "Best superhero films", "description": null, "movie_count": 14, "first_movie_ids": ["0193a7c1-3333-7aaa-8bbb-000000000100", "0193a7c1-3333-7aaa-8bbb-000000000101", "0193a7c1-3333-7aaa-8bbb-000000000102", "0193a7c1-3333-7aaa-8bbb-000000000103"], "created_at": "2026-11-14T18:00:00Z", "updated_at": "2026-11-14T18:00:00Z"}
+  ],
+  "meta": {"current_page": 1, "last_page": 1, "total": 1}
+}
+```
+
+A movie in no public list gives `{"data": [], "meta": {"current_page": 1, "last_page": 1, "total": 0}}`.
+
+**Errors:** `422` `id` is not a UUID (`errors.movie_id`)
+
 ## History
 
 Every route works on the token's user only: nobody can see or change another user's history. A movie can be watched
