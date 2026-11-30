@@ -37,9 +37,12 @@
             <fieldset>
                 <legend class="sr-only">Genres</legend>
                 <div class="flex flex-wrap gap-2">
+                    @php($genresError = collect(['selected', 'selected.*', 'genre_ids', 'genre_ids.*'])->map(fn ($key) => $errors->first($key))->filter()->first())
                     @foreach ($genres as $genre)
                         <label wire:key="genre-{{ $genre['id'] }}" class="cursor-pointer">
-                            <input type="checkbox" wire:model="selected" value="{{ $genre['id'] }}" class="peer sr-only">
+                            {{-- The first chip carries the group's error, so focus lands on the group (1362) --}}
+                            <input type="checkbox" wire:model="selected" value="{{ $genre['id'] }}" class="peer sr-only"
+                                   @if ($genresError && $loop->first) aria-invalid="true" aria-describedby="genres-error" @endif>
                             <span class="inline-flex items-center rounded-full border border-line-strong bg-surface-1 px-4 py-2 text-sm font-medium text-fg transition select-none hover:bg-surface-2 peer-checked:border-cerulean peer-checked:bg-cerulean peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-cerulean">
                                 {{ $genre['name'] }}
                             </span>
@@ -48,10 +51,9 @@
                 </div>
             </fieldset>
 
-            @error('selected') <p role="alert" class="text-sm text-neon-rose">{{ $message }}</p> @enderror
-            @error('selected.*') <p role="alert" class="text-sm text-neon-rose">{{ $message }}</p> @enderror
-            @error('genre_ids') <p role="alert" class="text-sm text-neon-rose">{{ $message }}</p> @enderror
-            @error('genre_ids.*') <p role="alert" class="text-sm text-neon-rose">{{ $message }}</p> @enderror
+            @if ($genresError ?? null)
+                <p id="genres-error" role="alert" class="text-sm text-neon-rose">{{ $genresError }}</p>
+            @endif
 
             <div @class(['flex items-center gap-4', 'justify-end' => $embedded, 'justify-between' => ! $embedded])>
                 @unless ($embedded)

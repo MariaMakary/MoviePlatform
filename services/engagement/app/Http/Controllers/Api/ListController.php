@@ -7,6 +7,7 @@ use App\Http\Requests\ListIndexRequest;
 use App\Http\Requests\PublicListsRequest;
 use App\Http\Requests\StoreListRequest;
 use App\Http\Requests\UpdateListRequest;
+use App\Http\Requests\UuidParameterRequest;
 use App\Http\Resources\ListResource;
 use App\Http\Resources\PublicListResource;
 use App\Services\ListService;
@@ -36,6 +37,15 @@ class ListController extends Controller
         $data = $this->validate($request, PublicListsRequest::rules());
 
         return PaginatedCollection::fromQuery($this->lists->publicLists($data['q'] ?? null), PublicListResource::class, $request);
+    }
+
+    /** GET /api/movies/{id}/lists: the public lists containing a movie, same cards as the browse page (task 1328). */
+    public function forMovie(Request $request, string $id): PaginatedCollection
+    {
+        $request->merge(['movie_id' => $id]);
+        $data = $this->validate($request, UuidParameterRequest::rules('movie_id'));
+
+        return PaginatedCollection::fromQuery($this->lists->publicLists(null, $data['movie_id']), PublicListResource::class, $request);
     }
 
     public function ofUser(Request $request, string $id): PaginatedCollection

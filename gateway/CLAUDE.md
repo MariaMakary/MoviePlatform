@@ -56,17 +56,7 @@ resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js
   side menu. The alias is `admin.page` because `admin` is taken by `packages/common` (JWT bearer token). This only
   guards the page: the service still checks the token on every admin endpoint. The side menu finds the current page
   with `Livewire::originalPath()`, so the link stays active after a Livewire update (`routeIs()` is false there).
-  Pages so far: **Dashboard** (`/admin`, `App\Livewire\Admin\Dashboard`, 1269: the `GET /api/stats` of Identity,
-  Engagement and Social, plus Catalog's `genre-counts` with Engagement's `movie_counts`; each block uses its own
-  `fromService` section, so a stopped service only empties its own cards, charts and tables. Charts:
-  `@include('livewire.admin.partials.chart', [...])` with `{type: line|bar|doughnut, labels, values}`; the view calls
-  `window.mountAdminChart($el)` from `x-init`, which loads Chart.js only on that page), **Movies** (`/admin/movies`, `App\Livewire\Admin\Movies`: Catalog's admin endpoints; edit
-  and delete in `x-modal`s; every change flashes and redirects to the same search and page), **Reviews**
-  (`/admin/reviews`, `App\Livewire\Admin\Reviews`: Engagement's admin endpoints; hide, unhide and delete go through
-  one `x-modal` confirmation, `confirm($action, $id)` then `apply`) and **Users** (`/admin/users`,
-  `App\Livewire\Admin\Users`: blocks, unblocks and deletes through Identity only, whose events do the rest in the other
-  services; one `x-modal` confirmation, `confirm($action, $id, $name)` then `apply`; the admin's own row has no
-  buttons). Reviews and Users go back to the last page that still has rows when an action empties the current one.
+  The pages so far are listed under "Admin pages" below.
 - **Token renewal:** `RefreshJwt` runs on every web request. When a logged-in user's token expires in less than 10
   minutes, it calls Identity's `POST /api/token/refresh` and stores the new token, so an active user stays logged in.
   Identity refusing (401/403: expired, deleted or blocked) logs the user out to `/login` with a message; Identity down
@@ -103,8 +93,15 @@ resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js
   Laravel shows its debug page. `<x-button>` with `wire:click` (or `wire:target`) shows a spinner and is disabled while
   that action runs, so give a submit button `wire:target="<form method>"`; a plain `<button wire:click>` needs
   `wire:loading.attr="disabled" wire:target="…"`. A live search input gets `<x-search-spinner target="q" />` in a
-  `relative` wrapper. Every list shows its data, `<x-empty-state>` (a dropdown or a small block: one short line) or
-  `<x-service-unavailable>`, never nothing.
+  `relative` wrapper.
+- **Section states** (`docs/design/mockups/README.md`): a section with nothing to show depends on what the user can do
+  about it.
+  - **Hide** an empty section the user can't act on: trailer, cast, in lists, similar movies.
+  - **Show a short empty state with an action** (`<x-empty-state>` with a button) for main features the user can start:
+    watchlist, feed, recommendations, first movie night.
+  - **Always show the one-line notice** (`<x-service-unavailable>`) when the section's service is down, in that
+    section only.
+  - **While loading**, a placeholder the same size as the content (no shimmer with reduced motion).
 - Blade directives such as `@js()` are not compiled inside a component tag's attributes (`<x-button wire:click="…">`):
   the browser gets the raw text. Pass a string to JavaScript there with `{{ \Illuminate\Support\Js::from($value) }}`.
 - **Colors** (Cinema dark, task 1342): only the theme tokens in `resources/css/app.css`, never raw greys
@@ -152,8 +149,31 @@ resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js
   to the view, then `:watchlist="$watchlist"` to every card: one Engagement call for the whole page. Add
   `:bookmark-key="'…-'"` when one component can show the same movie twice, and `:bookmark="false"` only where the
   page already has its own watchlist action.
+- **Form errors** (1362): after a failed submit, `resources/js/focus-first-error.js` moves keyboard focus to the
+  form's first `[aria-invalid="true"]` field, on every Livewire form, with nothing to add. So every field with an
+  error needs `aria-invalid="true"` and `aria-describedby="<field>-error"` on the control, and that `id` on its
+  message: `<x-input>` does both; a textarea, select or checkbox you write yourself must do it too (for a group of
+  checkboxes, put them on the first box). Errors shown while typing (`wire:model.live`) never move focus.
 - **TMDB images:** build poster, backdrop and profile URLs with `App\Services\TmdbImage::url($path, 'w342')` (size
   from TMDB: `w185`, `w342`, `w780`, `original`…). Never build `image.tmdb.org` URLs by hand.
+
+## Admin pages
+
+All in `App\Livewire\Admin`, inside `<x-admin.layout>` (how to add one: "Admin pages" in Rules).
+
+- **Dashboard** (`/admin`, 1269): the `GET /api/stats` of Identity, Engagement and Social, plus Catalog's
+  `genre-counts` with Engagement's `movie_counts`. Each block has its own `fromService` section, so a stopped service
+  only empties its own cards, charts and tables. Charts: `@include('livewire.admin.partials.chart', [...])` with
+  `{type: line|bar|doughnut, labels, values}`; the view calls `window.mountAdminChart($el)` from `x-init`, which loads
+  Chart.js only on that page.
+- **Movies** (`/admin/movies`): Catalog's admin endpoints; edit and delete in `x-modal`s; every change flashes and
+  redirects to the same search and page.
+- **Reviews** (`/admin/reviews`): Engagement's admin endpoints; hide, unhide and delete through one `x-modal`
+  confirmation (`confirm($action, $id)` then `apply`).
+- **Users** (`/admin/users`): block, unblock and delete through Identity only, whose events do the rest in the other
+  services; one `x-modal` confirmation (`confirm($action, $id, $name)` then `apply`); the admin's own row has no buttons.
+
+Reviews and Users go back to the last page that still has rows when an action empties the current one.
 
 ## Rate limits
 
