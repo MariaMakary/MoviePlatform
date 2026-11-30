@@ -44,7 +44,19 @@ Payloads and rules: `docs/events.md`.
   the email already exists it changes nothing, so it never turns someone else's account into an admin.
 - `App\Services\StatsService` builds `GET /api/stats` (admin): the totals in one query (`count(*) filter (where …)`)
   and the signups of the last 30 UTC days, grouped by `created_at::date` and filled with `0` in PHP for empty days.
-- Social login uses Laravel Socialite in **stateless** mode (Lumen has no sessions).
+- Social login (1149–1151) uses Laravel Socialite in **stateless** mode (Lumen has no sessions):
+  `SocialiteServiceProvider` is registered in `bootstrap/app.php` and the providers are in `config/services.php`
+  (client ids in `.env`, secrets in `secret('google_client_secret')` / `secret('github_client_secret')`).
+  `App\Services\SocialLoginService` does find-or-link-or-create for both providers (`App\Enums\SocialProvider`) in one
+  transaction, links only a verified email, and refuses a blocked user before linking anything. It throws
+  `SocialLoginFailed` with a `SocialLoginError` (`blocked`, `cancelled`, `no_email`), which `SocialLoginController`
+  turns into `GATEWAY_URL/login?error=…`. A successful login redirects to `GATEWAY_URL/auth/callback?code=…`: the code
+  comes from `LoginCodeService` (64 random characters in the cache for 60 seconds, `Cache::pull` so it works once) and
+  `AuthService::exchange()` turns it into a token. Never put the JWT in a URL. Stateless mode skips Socialite's own
+  `state` check, so the redirect sets a random `state` in an `oauth_state` cookie and the callback compares it with
+  `hash_equals` (no match = `cancelled`): without it, a link carrying someone else's code would log a victim into
+  that account (login CSRF). Tests mock the Socialite `Factory` and
+  build `Laravel\Socialite\Two\User` objects (`tests/SocialLoginTest.php`).
 - Rate limits (task 1287): the `throttle:<name>` middleware of `packages/common` limits each public auth endpoint per
   lowercase email, with Identity's names in `config/throttle.php` (table in `docs/api/identity.md`); every other route
   gets the common `api` limit (60 per minute per user). Counters are in Redis (`CACHE_DRIVER=redis`; `array` in tests,
@@ -76,6 +88,9 @@ The tests use the real `identity-db` (CHECK constraint, unique email), so run `d
 the plain value; it is `null` for social-login accounts and hidden from `toArray()`. `role` is cast to the
 `MoviePlatform\Common\Auth\Role` enum (`Role::User`, `Role::Admin`). `role` and `is_blocked` are not fillable: a
 request can never set them, so admin actions set them explicitly (`$user->role = Role::Admin`).
+
+`SocialAccount` is a row of `social_accounts` (UUID, `provider` cast to `App\Enums\SocialProvider`, UNIQUE
+`provider` + `provider_id`, deleted with the user), read through `$user->socialAccounts`.
 
 `UserGenre` is a row of `user_genres` (primary key `user_id` + `genre_id`, only `created_at`), read through
 `$user->genres` (sorted by `genre_id`). `UserResource` adds `genre_ids` only when `genres` is loaded
