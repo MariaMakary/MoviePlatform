@@ -32,7 +32,8 @@
                     ['cerulean', 'bg-cerulean', 'Blue fills, with white text'],
                     ['cerulean-light', 'bg-cerulean-light', 'Links and small blue text'],
                     ['neon-rose', 'bg-neon-rose', 'The main button, with jet text'],
-                    ['success', 'bg-success', 'Success toast edge and icon'],
+                    ['success', 'bg-success', 'Success toast edge and icon, Voting open'],
+                    ['warn', 'bg-warn', 'No movies yet, Not answered'],
                 ] as [$name, $swatch, $use])
                     <div class="overflow-hidden rounded-xl border border-line">
                         <div class="h-12 {{ $swatch }}"></div>
@@ -127,7 +128,7 @@
         </section>
 
         <section class="space-y-4">
-            <h2 class="text-lg font-semibold text-fg"><code>&lt;x-avatar name="…" :src="$url" size="xs|sm|md|lg|xl" brand /&gt;</code></h2>
+            <h2 class="text-lg font-semibold text-fg"><code>&lt;x-avatar name="…" :src="$url" size="xs|sm|md|ml|lg|xl" brand /&gt;</code></h2>
             <div class="flex flex-wrap items-end gap-4">
                 <x-avatar name="Maria Makary" size="xs" />
                 <x-avatar name="Joy Alahel" size="sm" />
@@ -233,6 +234,20 @@
         <section class="space-y-4">
             <h2 class="text-lg font-semibold text-fg"><code>&lt;x-skip-link /&gt;</code></h2>
             <p class="text-sm text-muted">First thing in every layout's <code>&lt;body&gt;</code>; jumps to <code>&lt;main id="main" tabindex="-1"&gt;</code>. Hidden until focused: press Tab on any page.</p>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="text-lg font-semibold text-fg"><code>&lt;x-pill tone="live|final|wait|neutral"&gt;</code> and <code>&lt;x-avatar-stack :users="$users" :max="4" /&gt;</code></h2>
+            <div class="flex flex-wrap items-center gap-2">
+                <x-pill tone="live">Voting open</x-pill>
+                <x-pill tone="final">Movie chosen</x-pill>
+                <x-pill tone="wait">No movies yet</x-pill>
+                <x-pill>You're hosting</x-pill>
+            </div>
+            <p class="flex items-center gap-2.5 text-sm text-muted">
+                <x-avatar-stack :users="[['name' => 'Nour A.'], ['name' => 'Sami H.'], ['name' => 'Karim B.'], ['name' => 'Lina K.'], ['name' => 'Jad D.']]" />
+                5 going
+            </p>
         </section>
     </div>
 @endsection

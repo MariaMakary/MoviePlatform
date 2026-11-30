@@ -6,7 +6,7 @@
     @elseif ($loggedIn && $following === null)
         {{-- State not loaded yet --}}
     @else
-        <x-button :variant="$following ? 'ghost' : 'primary'" :size="$compact ? 'sm' : 'md'"
+        <x-button :variant="$following ? 'ghost' : 'secondary'" :size="$compact ? 'sm' : 'md'"
                   wire:click="{{ $loggedIn ? 'toggle' : 'logIn' }}" wire:loading.attr="disabled" :aria-pressed="$following ? 'true' : 'false'">
             {{ $following ? 'Following' : 'Follow' }}
         </x-button>

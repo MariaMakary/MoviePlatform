@@ -29,6 +29,8 @@ class AddToCalendar extends Component
     #[Locked]
     public ?string $url = null;
 
+    public bool $primary = false;
+
     public ?string $error = null;
 
     public function render(): View

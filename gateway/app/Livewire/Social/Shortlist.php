@@ -4,10 +4,10 @@ namespace App\Livewire\Social;
 
 use App\Exceptions\ServiceRequestException;
 use App\Exceptions\ServiceUnavailable;
-use App\Livewire\Concerns\LoadsWatchlistState;
 use App\Livewire\Concerns\WithServiceFallback;
 use App\Services\AuthSession;
 use App\Services\Clients\CatalogClient;
+use App\Services\Clients\IdentityClient;
 use App\Services\Clients\SocialClient;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
@@ -19,7 +19,6 @@ use MoviePlatform\Common\MovieNights\ParticipantStatus;
 
 class Shortlist extends Component
 {
-    use LoadsWatchlistState;
     use WithServiceFallback;
 
     public const MIN_SEARCH_LENGTH = 2;
@@ -55,7 +54,7 @@ class Shortlist extends Component
         $this->change(fn () => $social->vote($this->nightId, $candidateId));
     }
 
-    public function render(SocialClient $social, CatalogClient $catalog, AuthSession $auth): View
+    public function render(SocialClient $social, CatalogClient $catalog, IdentityClient $identity, AuthSession $auth): View
     {
         $night = $this->fromService('shortlist', fn () => $social->movieNight($this->nightId));
         $userId = $auth->user()['id'] ?? null;
@@ -63,6 +62,9 @@ class Shortlist extends Component
 
         $cards = $candidates->isEmpty() ? collect()
             : collect($this->fromService('cards', fn () => $catalog->movies($candidates->pluck('movie_id')->all()), []))->keyBy('id');
+        $adders = $candidates->isEmpty() ? collect()
+            : collect($this->fromService('people', fn () => $identity->users($candidates->pluck('added_by')->unique()->values()->all()), []))->keyBy('id');
+        $top = $candidates->max('votes') ?? 0;
 
         $open = MovieNightStatus::tryFrom($night['status'] ?? '') === MovieNightStatus::Open;
         $canVote = $open && ParticipantStatus::tryFrom($night['my_status'] ?? '') === ParticipantStatus::Accepted;
@@ -70,10 +72,11 @@ class Shortlist extends Component
 
         return view('livewire.social.shortlist', [
             'night' => $night,
-            'watchlist' => $this->watchlistFor($cards->values()->all()),
             'candidates' => $candidates->map(fn (array $candidate) => [
                 ...$candidate,
                 'card' => $cards->get($candidate['movie_id']),
+                'added_by_name' => $candidate['added_by'] === $userId ? 'you' : ($adders->get($candidate['added_by'])['name'] ?? null),
+                'leading' => $top > 0 && $candidate['votes'] === $top,
                 'can_remove' => $open && ($hosting || $candidate['added_by'] === $userId),
             ])->all(),
             'votesCast' => $night['votes_cast'] ?? 0,

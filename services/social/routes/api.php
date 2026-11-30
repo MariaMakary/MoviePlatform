@@ -16,6 +16,7 @@ $router->group(['middleware' => 'jwt'], function ($router) use ($uuid) {
     $router->get('/follow/status', 'Api\FollowController@status');
 
     $router->get('/feed', 'Api\ActivityController@feed');
+    $router->get('/users/active', 'Api\ActivityController@active');
 
     $router->get('/privacy', 'Api\PrivacyController@show');
     $router->put('/privacy', 'Api\PrivacyController@update');

@@ -76,6 +76,8 @@ Payloads and rules: `docs/events.md`.
   `authorNotBlocked()` scope. `UserDeletedHandler` calls `UserDataService::deleteAll()`: hosted nights (cascade),
   votes, participations, messages, follows both ways, privacy settings and activities. Candidates the user added to
   someone else's night are kept (other people's votes point at them).
+- `GET /api/users/active` (jwt, `ActivityService::mostActive`, task 1343): the 8 users with the most activities of the
+  last 7 days, counting only what `allowedByPrivacy()` shows, with `authorNotBlocked()` and without the caller.
 
 ## Admin stats
 

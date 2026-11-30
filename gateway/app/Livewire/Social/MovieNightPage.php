@@ -118,6 +118,8 @@ class MovieNightPage extends Component
             'canManage' => $open && $hosting,
             'winner' => $status === MovieNightStatus::Finalized && $winnerMovieId ? $this->winnerMovie($catalog, $winnerMovieId) : null,
             'winnerVotes' => $candidates->firstWhere('movie_id', $winnerMovieId)['votes'] ?? 0,
+            'votesCast' => $night['votes_cast'] ?? 0,
+            'results' => $status === MovieNightStatus::Finalized ? $this->results($catalog, $candidates) : [],
             'leaders' => $open && $hosting ? $this->leaders($catalog, $candidates) : [],
             'maxInvitees' => self::MAX_INVITEES,
         ])->title($night['title'] ?? 'Movie night');
@@ -167,12 +169,29 @@ class MovieNightPage extends Component
         }
 
         $top = $candidates->where('votes', $candidates->max('votes'))->values();
-        $titles = collect($this->fromService('leaders', fn () => $catalog->movies($top->pluck('movie_id')->all()), []))->pluck('title', 'id');
+        $cards = collect($this->fromService('leaders', fn () => $catalog->movies($top->pluck('movie_id')->all()), []))->keyBy('id');
 
         return $top->map(fn (array $candidate) => [
             'id' => $candidate['id'],
-            'title' => $titles->get($candidate['movie_id'], 'Unknown movie'),
+            'title' => $cards->get($candidate['movie_id'])['title'] ?? 'Unknown movie',
+            'poster_url' => $cards->get($candidate['movie_id'])['poster_url'] ?? null,
             'votes' => $candidate['votes'],
         ])->all();
+    }
+
+    private function results(CatalogClient $catalog, Collection $candidates): array
+    {
+        if ($candidates->isEmpty()) {
+            return [];
+        }
+
+        $cards = collect($this->fromService('results', fn () => $catalog->movies($candidates->pluck('movie_id')->all()), []))->keyBy('id');
+
+        return $candidates->sortByDesc('votes')->map(fn (array $candidate) => [
+            'movie_id' => $candidate['movie_id'],
+            'title' => $cards->get($candidate['movie_id'])['title'] ?? 'Unknown movie',
+            'poster_url' => $cards->get($candidate['movie_id'])['poster_url'] ?? null,
+            'votes' => $candidate['votes'],
+        ])->values()->all();
     }
 }

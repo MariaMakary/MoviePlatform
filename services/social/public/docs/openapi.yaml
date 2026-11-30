@@ -7,7 +7,36 @@ servers:
   - url: http://127.0.0.1:8004
 tags:
   - name: Health
+  - name: Activity
 paths:
+  /api/users/active:
+    get:
+      tags: [Activity]
+      summary: The most active users of the last 7 days (at most 8, not the caller, no blocked users)
+      responses:
+        '200':
+          description: Most active first; ties by smaller user_id
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        user_id:
+                          type: string
+                          format: uuid
+                        activities:
+                          type: integer
+              example:
+                data:
+                  - user_id: 0193a7c0-2222-7aaa-8bbb-000000000002
+                    activities: 12
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
   /api/health:
     get:
       tags: [Health]

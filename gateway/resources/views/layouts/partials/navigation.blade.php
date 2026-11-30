@@ -14,7 +14,7 @@
     $nights = ['label' => 'Movie nights', 'tab' => 'Nights', 'href' => route('movie-nights.index'), 'active' => request()->routeIs('movie-nights.*'), 'icon' => $icons['nights']];
     $lists = ['label' => 'Lists', 'tab' => 'Lists', 'href' => $user ? route('lists.index') : route('lists.browse'), 'active' => request()->routeIs('lists.*'), 'icon' => $icons['lists']];
     $links = $user
-        ? [$home, $nights, $lists, ['label' => 'People', 'tab' => 'People', 'href' => route('people'), 'active' => request()->routeIs('people', 'people.*', 'users.*'), 'icon' => $icons['people']]]
+        ? [$home, $nights, $lists, ['label' => 'People', 'tab' => 'People', 'href' => route('people'), 'active' => request()->routeIs('people', 'users.*'), 'icon' => $icons['people']]]
         : [$home, $lists, $nights, ['label' => 'Cinemas', 'tab' => 'Cinemas', 'href' => route('cinemas'), 'active' => request()->routeIs('cinemas'), 'icon' => $icons['cinemas']]];
     $tabs = $user ? $links : [$home, $nights, $lists, $links[3]];
     $accountActive = $user && request()->routeIs('feed', 'watchlist', 'history', 'rooms.*', 'movies.discussion', 'profile', 'profile.*', 'settings.*', 'admin.*', 'cinemas');
