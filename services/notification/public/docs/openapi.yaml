@@ -2,11 +2,21 @@ openapi: 3.0.3
 info:
   title: Notification API
   version: 1.0.0
-  description: User notifications. The contract is docs/api/notification.md; this file matches it.
+  description: |
+    The current user's notifications. The contract is docs/api/notification.md; this file matches it (task 1356).
+
+    **Try it out:** log in with POST /api/login on Identity's page (http://127.0.0.1:8001/docs/), copy `data.token`,
+    then press **Authorize** here and paste it.
+
+    Notifications are created only by this service's event handlers (UserRegistered, UserFollowed and the movie night
+    events), never through the API. Every route works on the token's user only: another user's notification answers
+    404, as if it did not exist. Each new notification is also broadcast live as NotificationCreated on
+    private-user.{user_id}. Every route has the common limit of 60 requests per minute per user (429 with Retry-After).
 servers:
   - url: http://127.0.0.1:8006
 tags:
   - name: Health
+  - name: Notifications
 paths:
   /api/health:
     get:
@@ -20,12 +30,106 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Health'
+              example: {status: ok, service: notification, database: ok, rabbitmq: ok}
         '503':
           description: The database or RabbitMQ is failing
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Health'
+              example: {status: degraded, service: notification, database: fail, rabbitmq: ok}
+
+  /api/notifications:
+    get:
+      tags: [Notifications]
+      summary: The current user's notifications, newest first
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: One page of notifications
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Notification'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+              example:
+                data:
+                  - {id: 0193a7d0-5555-7aaa-8bbb-000000000600, type: new_follower, title: Maria Makary started following you, body: See what they are watching on their profile., data: {follower_id: 0193a7c0-2222-7aaa-8bbb-000000000002}, read_at: null, created_at: '2026-11-03T18:20:00Z'}
+                meta: {current_page: 1, last_page: 1, total: 1}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+
+  /api/notifications/unread-count:
+    get:
+      tags: [Notifications]
+      summary: Number of the current user's unread notifications, for the bell badge
+      responses:
+        '200':
+          description: The count
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      count:
+                        type: integer
+                        minimum: 0
+              example:
+                data: {count: 3}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+
+  /api/notifications/{id}/read:
+    patch:
+      tags: [Notifications]
+      summary: Marks one of the current user's notifications as read
+      description: Marking an already read notification keeps its `read_at`. 404 "Notification not found." for an unknown id, an id that is not a UUID, or another user's notification.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The notification
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Notification'
+              example:
+                data: {id: 0193a7d0-5555-7aaa-8bbb-000000000600, type: new_follower, title: Maria Makary started following you, body: See what they are watching on their profile., data: {follower_id: 0193a7c0-2222-7aaa-8bbb-000000000002}, read_at: '2026-11-03T18:25:00Z', created_at: '2026-11-03T18:20:00Z'}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/notifications/read-all:
+    patch:
+      tags: [Notifications]
+      summary: Marks all of the current user's unread notifications as read
+      description: Already read ones keep their `read_at`.
+      responses:
+        '204':
+          description: Done, no body
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -36,6 +140,22 @@ components:
       type: apiKey
       in: header
       name: X-Service-Token
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PerPage:
+      name: per_page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
   schemas:
     Health:
       type: object
@@ -74,6 +194,33 @@ components:
           type: integer
         total:
           type: integer
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [welcome, new_follower, movie_night_invite, movie_night_invite_answered, movie_night_finalized]
+        title:
+          type: string
+          description: Short text for the bell
+        body:
+          type: string
+          description: Full text
+        data:
+          type: object
+          nullable: true
+          description: Ids the Gateway needs to build links, e.g. follower_id or movie_night_id
+        read_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: null while unread
+        created_at:
+          type: string
+          format: date-time
   responses:
     Unauthenticated:
       description: Missing, invalid or expired token
@@ -81,23 +228,27 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+          example: {message: Unauthenticated.}
     Forbidden:
       description: Authenticated but not allowed
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+          example: {message: This action is unauthorized.}
     NotFound:
-      description: The resource does not exist
+      description: Unknown id, an id that is not a UUID, or another user's notification
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+          example: {message: Notification not found.}
     ValidationFailed:
-      description: Validation failed or a business rule is broken
+      description: Validation failed
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+          example: {message: The given data was invalid.}
 security:
   - bearerAuth: []
