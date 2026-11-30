@@ -260,6 +260,8 @@ Reviews and Users go back to the last page that still has rows when an action em
 ## Running
 
 `composer run dev` runs `composer install` and `npm install --no-save` (exactly the versions in the lock files; nobody runs them by
-hand after a pull), then starts `php artisan serve --port=8000`, `npm run dev` and `php artisan reverb:start`. Never add `php artisan pail`: it needs `pcntl`, which does not exist on Windows.
+hand after a pull), then starts `php artisan serve --port=8000`, `npm run dev` and `php artisan reverb:start` with `concurrently@9`; a process
+that crashes restarts after 5 seconds and the others keep running (1349). `.\dev.ps1` at the root starts it with the
+services. Never add `php artisan pail`: it needs `pcntl`, which does not exist on Windows.
 
 No automated tests in the Gateway: each task's "Done when" in Azure Boards is checked by hand in the browser.

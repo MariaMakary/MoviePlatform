@@ -54,7 +54,9 @@ Auth: **JWT RS256**, signed by Identity, verified in every service. PHP 8.2+ on 
 
 ## Running
 
-Docker runs only the infrastructure (`docker compose up -d`). Every app starts with `composer run dev` in its folder: it
+`.\dev.ps1` at the root starts everything in one terminal (`-Only gateway,identity` for some apps): `docker compose up
+-d --wait` for the containers those apps need, then each app's `composer run dev` through `concurrently`; one Ctrl+C
+stops the apps, the containers keep running. Docker runs only the infrastructure. Every app starts with `composer run dev` in its folder: it
 runs `composer install` (plus `npm install --no-save` in the Gateway) and, in services, `php artisan migrate --force`, then starts
 `php -S 127.0.0.1:800X -t public` (Gateway: `php artisan serve --port=8000`). Nobody runs `composer install`, `npm install`
 or `migrate` by hand after a pull; adding or upgrading a package (`composer require`, `npm install <package>`) stays
