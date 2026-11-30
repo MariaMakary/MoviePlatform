@@ -12,6 +12,7 @@ use Laravel\Lumen\Testing\DatabaseTransactions;
 use MoviePlatform\Common\Integration\EventConsumer;
 use MoviePlatform\Common\Integration\RabbitMqConnection;
 use MoviePlatform\Common\Testing\InteractsWithOutbox;
+use PhpAmqpLib\Channel\AMQPChannel;
 use PhpAmqpLib\Message\AMQPMessage;
 
 class SentimentTest extends TestCase
@@ -25,6 +26,8 @@ class SentimentTest extends TestCase
 
     private array $scores = ['positive' => 0.94, 'neutral' => 0.05, 'negative' => 0.01];
 
+    private AMQPChannel $channel;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -36,6 +39,11 @@ class SentimentTest extends TestCase
         ]);
 
         $this->emptyOutbox();
+
+        $this->channel = $this->createMock(AMQPChannel::class);
+        $rabbitMq = $this->createMock(RabbitMqConnection::class);
+        $rabbitMq->method('channel')->willReturn($this->channel);
+        $this->app->instance(RabbitMqConnection::class, $rabbitMq);
 
         Http::fake(['kaia-test.cognitiveservices.azure.com/*' => function () {
             if ($this->azureDown) {
@@ -59,7 +67,7 @@ class SentimentTest extends TestCase
             'data' => ['review_id' => self::REVIEW, 'user_id' => '0193a7c0-1111-7aaa-8bbb-000000000001',
                 'movie_id' => '0193a7c1-3333-7aaa-8bbb-000000000100', 'body' => $body, 'unknown_field' => 'ignored'],
         ]));
-        $message->setChannel($this->app->make(RabbitMqConnection::class)->channel());
+        $message->setChannel($this->channel);
         $message->setDeliveryTag(1);
 
         $this->app->make(EventConsumer::class)->process($message);
