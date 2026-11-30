@@ -16,17 +16,18 @@ class WeatherClient
     {
         [$lat, $lon] = [round($lat, 2), round($lon, 2)];
 
-        return Cache::remember(
+        $weather = Cache::remember(
             "weather:current:{$lat},{$lon}",
             Carbon::now()->addMinutes(config('services.weather.weather_minutes')),
             fn () => $this->fetchCurrent($lat, $lon),
         );
+
+        // The city has its own cache, so a failed lookup is not kept inside the weather's 30 minutes.
+        return array_merge($weather, ['city' => $this->city($lat, $lon)]);
     }
 
     private function fetchCurrent(float $lat, float $lon): array
     {
-        $city = $this->city($lat, $lon);
-
         $current = $this->get('Open-Meteo', config('services.weather.open_meteo_url').'/forecast', [
             'latitude' => $lat,
             'longitude' => $lon,
@@ -43,17 +44,31 @@ class WeatherClient
             'icon_code' => $condition->value,
             'phrase' => $condition->phrase(),
             'temp' => (float) $current['temperature_2m'],
-            'city' => $city,
         ];
     }
 
+    /**
+     * The city is only a label: when Nominatim fails, the weather still answers, with no city. The failure is logged
+     * (in get()) and not cached, so the next call asks again; a place that has no name is cached like a city.
+     */
     private function city(float $lat, float $lon): ?string
     {
-        return Cache::remember(
-            "weather:city:{$lat},{$lon}",
-            Carbon::now()->addDays(config('services.weather.city_days')),
-            fn () => ['name' => $this->fetchCity($lat, $lon)],
-        )['name'];
+        $key = "weather:city:{$lat},{$lon}";
+        $cached = Cache::get($key);
+
+        if (is_array($cached)) {
+            return $cached['name'];
+        }
+
+        try {
+            $name = $this->fetchCity($lat, $lon);
+        } catch (WeatherUnavailable) {
+            return null;
+        }
+
+        Cache::put($key, ['name' => $name], Carbon::now()->addDays(config('services.weather.city_days')));
+
+        return $name;
     }
 
     private function fetchCity(float $lat, float $lon): ?string

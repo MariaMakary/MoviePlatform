@@ -27,9 +27,11 @@ Payloads and rules: `docs/events.md`.
   in English; `null` when there is none). Nominatim allows one request a second and wants an identifying
   `User-Agent`, set in `config/services.php`.
 - Coordinates are rounded to 2 decimals (about 1 km), so nearby users share one call: the weather is cached 30 minutes,
-  the city 7 days.
-- Any failure (timeout, 4xx/429, 5xx, unexpected answer, unknown weather code) throws `WeatherUnavailable`
+  the city 7 days, in two separate cache entries.
+- Any Open-Meteo failure (timeout, 4xx/429, 5xx, unexpected answer, unknown weather code) throws `WeatherUnavailable`
   (`HttpException(503)`) and is not cached.
+- A Nominatim failure (same cases) only loses the city: `city` is `null`, a warning is logged and nothing is cached,
+  so the next call asks again (task 1335). A place with no name is cached like a city.
 - Why these APIs: both are free with no key or billing account. Azure Maps was tried first, but Azure for Students
   offers it in none of its allowed regions; OpenWeatherMap was dropped to avoid another key.
 - `GET /api/suggestions/weather` (`WeatherSuggestionService`):
