@@ -52,10 +52,19 @@ class TmdbClient
         ], fn ($value) => $value !== null));
     }
 
-    /** TMDB's first page of movies similar to $tmdbId; no results when TMDB doesn't know the movie. */
+    /**
+     * Movies related to $tmdbId (task 1333): TMDB's recommendations (what its users also watched), or its similar
+     * movies (same keywords and genres) when there are none. One cached list; no results when TMDB doesn't know the movie.
+     */
     public function similar(int $tmdbId): array
     {
-        return $this->cachedList("similar:{$tmdbId}", "/movie/{$tmdbId}/similar", ['page' => 1], nullOn404: true);
+        return $this->remember("similar:{$tmdbId}", function () use ($tmdbId) {
+            $recommendations = $this->movieList("/movie/{$tmdbId}/recommendations", ['page' => 1], nullOn404: true);
+
+            return $recommendations['results'] !== []
+                ? $recommendations
+                : $this->movieList("/movie/{$tmdbId}/similar", ['page' => 1], nullOn404: true);
+        });
     }
 
     public function movie(int $tmdbId): ?array
@@ -142,11 +151,12 @@ class TmdbClient
 
     private function cachedList(string $key, string $path, array $query, bool $nullOn404 = false): array
     {
-        return Cache::tags(self::CACHE_TAG)->remember(
-            self::CACHE_TAG.':'.$key,
-            Carbon::now()->addHours(self::LIST_CACHE_HOURS),
-            fn () => $this->movieList($path, $query, $nullOn404),
-        );
+        return $this->remember($key, fn () => $this->movieList($path, $query, $nullOn404));
+    }
+
+    private function remember(string $key, callable $list): array
+    {
+        return Cache::tags(self::CACHE_TAG)->remember(self::CACHE_TAG.':'.$key, Carbon::now()->addHours(self::LIST_CACHE_HOURS), $list);
     }
 
     private function movieList(string $path, array $query, bool $nullOn404 = false): array

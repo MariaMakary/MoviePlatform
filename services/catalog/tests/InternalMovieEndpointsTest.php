@@ -135,7 +135,7 @@ class InternalMovieEndpointsTest extends TestCase
         $movie = Movie::factory()->create(['tmdb_id' => 1900000001]);
         $known = Movie::factory()->create(['tmdb_id' => 1900000002, 'title' => 'Already Here']);
 
-        Http::fake(['api.themoviedb.org/3/movie/1900000001/similar*' => Http::response($this->similarList([
+        Http::fake(['api.themoviedb.org/3/movie/1900000001/recommendations*' => Http::response($this->similarList([
             ['id' => 1900000003, 'title' => 'Brand New', 'genre_ids' => [990001], 'release_date' => '2020-01-01', 'popularity' => 5, 'vote_average' => 7],
             ['id' => 1900000002, 'title' => 'Already Here', 'genre_ids' => [], 'release_date' => '2019-01-01', 'popularity' => 3, 'vote_average' => 6],
         ]))]);
@@ -149,7 +149,7 @@ class InternalMovieEndpointsTest extends TestCase
         $this->assertSame('Brand New', $data[0]['title']);
         $this->assertSame(['Similar Genre Test'], $data[0]['genres']);
         $this->assertSame(1, Movie::where('tmdb_id', 1900000002)->count());
-        Http::assertSent(fn ($request) => str_contains($request->url(), '/movie/1900000001/similar'));
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/movie/1900000001/recommendations'));
     }
 
     public function test_a_movie_not_from_tmdb_has_no_similar_movies(): void

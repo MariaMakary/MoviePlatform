@@ -106,8 +106,10 @@ open. A movie added by an admin (no `tmdb_id`) is never synced, and an admin's e
 
 ### GET /api/movies/{id}/similar
 
-Up to **12** movies TMDB finds similar to this one, as movie cards with their Catalog ids, in TMDB's order (the movie
-itself is never in the list). New movies are created from the list data as in popular. TMDB's answer is cached for
+Up to **12** movies related to this one, as movie cards with their Catalog ids, in TMDB's order (the movie itself is
+never in the list). They are TMDB's **recommendations** (`/movie/{id}/recommendations`: what TMDB users who liked it also
+watched, so Iron Man gives Iron Man 2 and The Avengers); when TMDB has none, its **similar** movies
+(`/movie/{id}/similar`: same keywords and genres) instead (task 1333). New movies are created from the list data as in popular. TMDB's answer is cached for
 **2 hours**. A movie added by an admin (no `tmdb_id`), or one TMDB no longer knows, gives an empty list. Not paginated.
 
 **Who:** guest
@@ -292,9 +294,9 @@ What a taste profile is built from: the movie's Catalog genre, cast and director
 
 ### GET /api/internal/movies/{id}/similar
 
-The same list as the public `GET /api/movies/{id}/similar`: up to **12** movie cards TMDB finds similar, in TMDB's
-order, never the movie itself. A similar movie that is not in the local database yet is created from the list data,
-like `GET /api/movies/popular`. TMDB's answer is cached in Redis for 2 hours (`tmdb:similar:<tmdb_id>`). A movie
+The same list as the public `GET /api/movies/{id}/similar`: up to **12** related movie cards (TMDB's recommendations,
+or its similar movies when there are none), in TMDB's order, never the movie itself. A similar movie that is not in the local database yet is created from the list data,
+like `GET /api/movies/popular`. TMDB's answer (whichever of the two was used) is cached in Redis for 2 hours (`tmdb:similar:<tmdb_id>`). A movie
 without a `tmdb_id` (added by an admin), or one TMDB no longer knows, gives `{"data": []}`.
 
 **Who:** service (`X-Service-Token`)
