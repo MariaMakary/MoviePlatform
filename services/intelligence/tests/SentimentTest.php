@@ -187,11 +187,13 @@ class SentimentTest extends TestCase
 
     public function test_an_admin_can_analyze_a_text(): void
     {
+        $before = SentimentResult::count(); // the local database can already hold results
+
         $this->json('POST', '/api/sentiment/analyze', ['text' => 'What a wonderful film.'], $this->token('admin'))
             ->seeStatusCode(200)
             ->seeJsonEquals(['data' => ['label' => 'positive', 'score' => 0.94]]);
 
-        $this->assertSame(0, SentimentResult::count(), 'Manual analysis stores nothing.');
+        $this->assertSame($before, SentimentResult::count(), 'Manual analysis stores nothing.');
     }
 
     public function test_only_admins_can_use_the_endpoint(): void

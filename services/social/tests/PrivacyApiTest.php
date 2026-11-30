@@ -88,7 +88,7 @@ class PrivacyApiTest extends TestCase
 
         $errors = json_decode($this->response->getContent(), true)['errors'];
         $this->assertSame(['show_reviews', 'show_ratings', 'show_lists', 'show_history'], array_keys($errors));
-        $this->assertSame(0, PrivacySetting::count());
+        $this->assertSame(0, PrivacySetting::where('user_id', self::ME)->count());
     }
 
     public function test_my_settings_need_a_token(): void

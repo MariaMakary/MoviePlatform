@@ -124,7 +124,7 @@ class MovieNightApiTest extends TestCase
 
         $this->seeStatusCode(422);
         $this->assertSame(['The movie night must be in the future.'], $this->errors()['scheduled_at']);
-        $this->assertSame(0, MovieNight::count());
+        $this->assertSame(0, MovieNight::where('host_id', self::HOST)->count());
     }
 
     public function test_no_location_and_no_meeting_link_gets_422(): void

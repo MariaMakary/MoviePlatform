@@ -8,6 +8,7 @@ use App\Models\Room;
 use Firebase\JWT\JWT;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Laravel\Lumen\Testing\DatabaseTransactions;
@@ -169,6 +170,9 @@ class RoomApiTest extends TestCase
 
     public function test_rooms_are_listed_latest_message_first_and_paginated(): void
     {
+        // The list has every room: start from an empty table inside the test's transaction (rolled back after).
+        DB::table('rooms')->delete();
+
         $quiet = $this->room(self::ARRIVAL, 'Arrival');
         $older = $this->room(self::UNKNOWN, 'Old talk');
         $busy = $this->room();
