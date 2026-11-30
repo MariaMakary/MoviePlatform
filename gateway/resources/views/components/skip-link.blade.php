@@ -1,0 +1,1 @@
+<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-lg focus:bg-surface-2 focus:px-4 focus:text-sm focus:font-semibold focus:text-fg focus:ring-2 focus:ring-cerulean-light focus:outline-none">Skip to content</a>

@@ -14,7 +14,7 @@
              this.atEnd = track.scrollLeft + track.clientWidth >= track.scrollWidth - 4;
          },
          page(direction) {
-             this.$refs.track.scrollBy({ left: direction * this.$refs.track.clientWidth * 0.85, behavior: 'smooth' });
+             this.$refs.track.scrollBy({ left: direction * this.$refs.track.clientWidth * 0.85, behavior: window.scrollBehavior() });
          },
      }"
      x-on:resize.window.debounce.200ms="update()">

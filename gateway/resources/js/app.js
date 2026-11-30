@@ -1,4 +1,7 @@
 import './bootstrap';
+import { scrollBehavior } from './motion';
+
+window.scrollBehavior = scrollBehavior;
 
 // Leaflet is downloaded only on pages that have a map.
 const mountCinemaMaps = () => {

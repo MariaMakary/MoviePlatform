@@ -131,7 +131,7 @@
                     <iframe src="https://www.youtube-nocookie.com/embed/{{ rawurlencode($movie['trailer_key']) }}"
                             title="Trailer of {{ $movie['title'] }}" class="h-full w-full" loading="lazy"
                             allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-                            referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+                            referrerpolicy="strict-origin-when-cross-origin"></iframe>
                 </div>
             </section>
         @endif

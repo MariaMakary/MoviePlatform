@@ -97,6 +97,14 @@ resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js
   descriptions, reviews, messages) gets `wrap-anywhere`, so a long word or link breaks instead of widening the page.
   A dropdown wider than about 250 px is `fixed inset-x-4` on phones and `sm:absolute` from 640 px. A row with a title
   and a button gets `flex-wrap`.
+- **Touch targets** (1360): on touch screens and below `sm`, `app.css` makes every `<button>` at least 44 × 44 px and
+  every input, select and textarea 44 px tall with 16 px text (no iOS zoom); desktop sizes don't change. A link that
+  looks like a button or tab needs `touch:min-h-11` itself (`x-button` and `x-nav-link` have it). Grow a small hit
+  area with padding, not a bigger icon.
+- **Accessibility** (1361): every layout starts with `<x-skip-link />` and has `<main id="main" tabindex="-1">`. The
+  page is `color-scheme: dark` (1329), so native scrollbars, date pickers and selects are dark. With reduced motion,
+  transitions and animations are off (spinners and the toast timer keep running); scroll from JavaScript with
+  `behavior: window.scrollBehavior()` (or `scrollBehavior()` from `resources/js/motion.js`), never `'smooth'`.
 - **Errors and loading:** `resources/views/errors/` has the custom 403, 404, 419, 429, 500 and 503 pages, built with
   `<x-error-page>`. A 403/404 from a service (`ServiceRequestException`) shows the service's message. 500 uses no
   navbar or Livewire, so it renders even when the layout fails. You only see them with `APP_DEBUG=false`; with `true`
@@ -119,13 +127,15 @@ resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js
   | `cerulean` | blue fills (selected chip, active tab, checkbox) with `text-white`; never small text on the background |
   | `cerulean-light` | links, focus and small blue text (`text-cerulean-light`) |
   | `neon-rose` | the **one** main button per screen (`<x-button>`, the default `primary`) with `text-jet`, errors |
+  | `success` | success toast edge and icon |
 
   Every other button on the screen is `variant="secondary"` (blue) or `ghost`. Titles (`h1`–`h3`) use the display
   font Saira Semi Condensed automatically (`font-display`); everything else stays Instrument Sans.
 - Full-page Livewire components use `layouts/app.blade.php` automatically (`config/livewire.php`); set the tab title
   with `#[Title('…')]`. Flash messages: `session()->flash('success' | 'error' | 'info', '…')`, shown by `x-flash` in the
-  layout as a toast at the top right that disappears by itself (3 seconds, errors 5; hovering keeps it open). They show
-  on the next page load, so flash before a redirect.
+  layout as a toast at the top right (1363). Success and info close by themselves after 4 seconds, with a thin bar
+  showing the time left (hover or focus pauses it); an error stays until closed. They show on the next page load, so
+  flash before a redirect. `/dev/components?toast=success|info|error` shows each one.
 - **Dates:** services send UTC. Show them with `<x-date :value="$movieNight['scheduled_at']" />` (optional `format`),
   which uses `APP_DISPLAY_TIMEZONE` (Asia/Beirut). Convert a date typed in a form back with
   `App\Services\DisplayTime::toService($input)` before sending it to a service. Never format service dates by hand.

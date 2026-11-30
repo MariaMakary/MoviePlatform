@@ -32,6 +32,7 @@
                     ['cerulean', 'bg-cerulean', 'Blue fills, with white text'],
                     ['cerulean-light', 'bg-cerulean-light', 'Links and small blue text'],
                     ['neon-rose', 'bg-neon-rose', 'The main button, with jet text'],
+                    ['success', 'bg-success', 'Success toast edge and icon'],
                 ] as [$name, $swatch, $use])
                     <div class="overflow-hidden rounded-xl border border-line">
                         <div class="h-12 {{ $swatch }}"></div>
@@ -212,6 +213,12 @@
         <section class="space-y-4">
             <h2 class="text-lg font-semibold text-fg"><code>&lt;x-date :value="$utc" /&gt;</code> and <code>&lt;x-flash /&gt;</code></h2>
             <p class="text-sm text-muted">2026-11-03T18:20:00Z is shown as <x-date value="2026-11-03T18:20:00Z" class="font-semibold text-fg" />.</p>
+            <p class="text-sm text-muted">Toasts: <a href="{{ request()->url() }}?toast=success" class="text-cerulean-light hover:underline">success</a>, <a href="{{ request()->url() }}?toast=info" class="text-cerulean-light hover:underline">info</a>, <a href="{{ request()->url() }}?toast=error" class="text-cerulean-light hover:underline">error</a>.</p>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="text-lg font-semibold text-fg"><code>&lt;x-skip-link /&gt;</code></h2>
+            <p class="text-sm text-muted">First thing in every layout's <code>&lt;body&gt;</code>; jumps to <code>&lt;main id="main" tabindex="-1"&gt;</code>. Hidden until focused: press Tab on any page.</p>
         </section>
     </div>
 @endsection

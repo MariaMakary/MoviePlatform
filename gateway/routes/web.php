@@ -93,6 +93,12 @@ Route::post('/logout', LogoutController::class)->name('logout');
 Route::get('/dev/components', function () {
     abort_unless(app()->isLocal(), 404);
 
+    $toast = request()->query('toast');
+
+    if (in_array($toast, ['success', 'info', 'error'], true)) {
+        session()->now($toast, $toast === 'error' ? "Couldn't save your rating. Engagement isn't responding." : 'Added to your watchlist.');
+    }
+
     return view('dev.components', ['title' => 'Components']);
 })->name('dev.components');
 
