@@ -9,12 +9,13 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Laravel\Lumen\Testing\DatabaseTransactions;
 use MoviePlatform\Common\Integration\RabbitMqConnection;
-use PhpAmqpLib\Channel\AMQPChannel;
-use PhpAmqpLib\Message\AMQPMessage;
+use MoviePlatform\Common\Testing\InteractsWithOutbox;
+use PhpAmqpLib\Exception\AMQPIOException;
 
 class FollowApiTest extends TestCase
 {
     use DatabaseTransactions;
+    use InteractsWithOutbox;
 
     private const ME = '0193a7c0-1111-7aaa-8bbb-000000000001';
 
@@ -22,23 +23,13 @@ class FollowApiTest extends TestCase
 
     private const TONIO = '0193a7c0-3333-7aaa-8bbb-000000000003';
 
-    private array $published = [];
-
     protected function setUp(): void
     {
         parent::setUp();
 
         config(['jwt.public_key_path' => base_path('tests/Fixtures/jwt/test-public.pem')]);
 
-        $channel = $this->createMock(AMQPChannel::class);
-        $channel->method('basic_publish')->willReturnCallback(function (AMQPMessage $message, string $exchange, string $routingKey) {
-            $this->published[] = [$routingKey, json_decode($message->getBody(), true)];
-        });
-
-        $rabbitMq = $this->createMock(RabbitMqConnection::class);
-        $rabbitMq->method('channel')->willReturn($channel);
-        $rabbitMq->method('exchange')->willReturn('movieplatform.events');
-        $this->app->instance(RabbitMqConnection::class, $rabbitMq);
+        $this->emptyOutbox();
     }
 
     private function auth(string $userId = self::ME, string $name = 'Joe Rohban'): array
@@ -100,11 +91,23 @@ class FollowApiTest extends TestCase
     {
         $this->json('POST', '/api/follow/'.self::MARIA, [], $this->auth(name: 'Joe Rohban'))->seeStatusCode(201);
 
-        $this->assertCount(1, $this->published);
-        [$routingKey, $envelope] = $this->published[0];
+        $this->assertCount(1, $this->outboxEvents());
+        [$routingKey, $envelope] = $this->outboxEvents()[0];
         $this->assertSame('user.followed', $routingKey);
         $this->assertSame('UserFollowed', $envelope['event']);
         $this->assertSame(['follower_id' => self::ME, 'follower_name' => 'Joe Rohban', 'following_id' => self::MARIA], $envelope['data']);
+    }
+
+    public function test_following_succeeds_with_rabbitmq_down_and_queues_the_event(): void
+    {
+        $rabbitMq = $this->createMock(RabbitMqConnection::class);
+        $rabbitMq->method('channel')->willThrowException(new AMQPIOException('Connection refused'));
+        $this->app->instance(RabbitMqConnection::class, $rabbitMq);
+
+        $this->json('POST', '/api/follow/'.self::MARIA, [], $this->auth())->seeStatusCode(201);
+
+        $this->assertTrue(Follow::where('follower_id', self::ME)->where('following_id', self::MARIA)->exists());
+        $this->assertSame(['user.followed'], array_column($this->outboxEvents(), 0));
     }
 
     public function test_following_yourself_is_422_and_publishes_nothing(): void
@@ -113,7 +116,7 @@ class FollowApiTest extends TestCase
             ->seeStatusCode(422)
             ->seeJsonEquals(['message' => 'The given data was invalid.', 'errors' => ['user_id' => ['You cannot follow yourself.']]]);
 
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
     }
 
     public function test_following_twice_is_422_and_publishes_once(): void
@@ -125,7 +128,7 @@ class FollowApiTest extends TestCase
             ->seeJsonEquals(['message' => 'The given data was invalid.', 'errors' => ['user_id' => ['You are already following this user.']]]);
 
         $this->assertSame(1, Follow::followedBy(self::ME)->count());
-        $this->assertCount(1, $this->published);
+        $this->assertCount(1, $this->outboxEvents());
     }
 
     public function test_a_malformed_user_id_is_422(): void

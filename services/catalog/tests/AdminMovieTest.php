@@ -9,13 +9,12 @@ use Firebase\JWT\JWT;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Laravel\Lumen\Testing\DatabaseTransactions;
-use MoviePlatform\Common\Integration\RabbitMqConnection;
-use PhpAmqpLib\Channel\AMQPChannel;
-use PhpAmqpLib\Message\AMQPMessage;
+use MoviePlatform\Common\Testing\InteractsWithOutbox;
 
 class AdminMovieTest extends TestCase
 {
     use DatabaseTransactions;
+    use InteractsWithOutbox;
 
     private const ADMIN = '0193a7c0-1111-7aaa-8bbb-000000000001';
 
@@ -24,8 +23,6 @@ class AdminMovieTest extends TestCase
     private const TMDB_ID = 900500001;
 
     private const UNKNOWN = '0193a7c1-9999-7aaa-8bbb-000000000999';
-
-    private array $published = [];
 
     private bool $tmdbDown = false;
 
@@ -38,14 +35,7 @@ class AdminMovieTest extends TestCase
             'services.tmdb.key' => 'test-key',
         ]);
 
-        $channel = $this->createMock(AMQPChannel::class);
-        $channel->method('basic_publish')->willReturnCallback(function (AMQPMessage $message, string $exchange, string $routingKey) {
-            $this->published[] = [$routingKey, json_decode($message->getBody(), true)];
-        });
-        $rabbitMq = $this->createMock(RabbitMqConnection::class);
-        $rabbitMq->method('channel')->willReturn($channel);
-        $rabbitMq->method('exchange')->willReturn('movieplatform.events');
-        $this->app->instance(RabbitMqConnection::class, $rabbitMq);
+        $this->emptyOutbox();
 
         Http::fake(function (Request $request) {
             if ($this->tmdbDown) {
@@ -125,7 +115,7 @@ class AdminMovieTest extends TestCase
         }
 
         $this->seeInDatabase('movies', ['id' => $movie->id]);
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
     }
 
     public function test_the_list_is_paginated_searchable_and_shows_is_edited(): void
@@ -230,7 +220,7 @@ class AdminMovieTest extends TestCase
 
         $this->json('DELETE', '/api/admin/movies/'.self::UNKNOWN, [], $this->auth());
         $this->seeStatusCode(404);
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
     }
 
     public function test_delete_removes_the_movie_and_publishes_movie_deleted(): void
@@ -245,8 +235,8 @@ class AdminMovieTest extends TestCase
         $this->notSeeInDatabase('movies', ['id' => $movie->id]);
         $this->notSeeInDatabase('movie_genre', ['movie_id' => $movie->id]);
 
-        $this->assertCount(1, $this->published);
-        [$routingKey, $envelope] = $this->published[0];
+        $this->assertCount(1, $this->outboxEvents());
+        [$routingKey, $envelope] = $this->outboxEvents()[0];
         $this->assertSame('movie.deleted', $routingKey);
         $this->assertSame('MovieDeleted', $envelope['event']);
         $this->assertSame(['movie_id' => $movie->id], $envelope['data']);

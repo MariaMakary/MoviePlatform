@@ -7,23 +7,20 @@ use App\Models\Participant;
 use Firebase\JWT\JWT;
 use Illuminate\Support\Carbon;
 use Laravel\Lumen\Testing\DatabaseTransactions;
-use MoviePlatform\Common\Integration\RabbitMqConnection;
 use MoviePlatform\Common\MovieNights\MovieNightStatus;
 use MoviePlatform\Common\MovieNights\ParticipantStatus;
-use PhpAmqpLib\Channel\AMQPChannel;
-use PhpAmqpLib\Message\AMQPMessage;
+use MoviePlatform\Common\Testing\InteractsWithOutbox;
 
 class MovieNightRsvpTest extends TestCase
 {
     use DatabaseTransactions;
+    use InteractsWithOutbox;
 
     private const HOST = '0193a7c0-1111-7aaa-8bbb-000000000001';
 
     private const TONIO = '0193a7c0-3333-7aaa-8bbb-000000000003';
 
     private const JOY = '0193a7c0-4444-7aaa-8bbb-000000000004';
-
-    private array $published = [];
 
     private MovieNight $night;
 
@@ -34,15 +31,7 @@ class MovieNightRsvpTest extends TestCase
         config(['jwt.public_key_path' => base_path('tests/Fixtures/jwt/test-public.pem')]);
         Carbon::setTestNow(Carbon::parse('2026-11-03T18:00:00Z'));
 
-        $channel = $this->createMock(AMQPChannel::class);
-        $channel->method('basic_publish')->willReturnCallback(function (AMQPMessage $message, string $exchange, string $routingKey) {
-            $this->published[] = [$routingKey, json_decode($message->getBody(), true)];
-        });
-
-        $rabbitMq = $this->createMock(RabbitMqConnection::class);
-        $rabbitMq->method('channel')->willReturn($channel);
-        $rabbitMq->method('exchange')->willReturn('movieplatform.events');
-        $this->app->instance(RabbitMqConnection::class, $rabbitMq);
+        $this->emptyOutbox();
 
         $this->night = MovieNight::factory()->create(['host_id' => self::HOST]);
         $this->night->participants()->create(['user_id' => self::HOST, 'status' => ParticipantStatus::Accepted, 'responded_at' => Carbon::now()]);
@@ -110,15 +99,15 @@ class MovieNightRsvpTest extends TestCase
         $this->seeStatusCode(200);
         $this->assertSame(ParticipantStatus::Accepted, $this->tonio()->status);
         $this->assertSame('2026-11-04T09:30:00Z', $this->tonio()->responded_at->toIso8601ZuluString());
-        $this->assertSame(['declined', 'accepted'], array_map(fn (array $p) => $p[1]['data']['status'], $this->published));
+        $this->assertSame(['declined', 'accepted'], array_map(fn (array $p) => $p[1]['data']['status'], $this->outboxEvents()));
     }
 
     public function test_movie_night_invite_answered_is_published_with_user_name(): void
     {
         $this->rsvp('accepted');
 
-        $this->assertCount(1, $this->published);
-        [$routingKey, $envelope] = $this->published[0];
+        $this->assertCount(1, $this->outboxEvents());
+        [$routingKey, $envelope] = $this->outboxEvents()[0];
         $this->assertSame('movie_night.invite_answered', $routingKey);
         $this->assertSame('MovieNightInviteAnswered', $envelope['event']);
         $this->assertSame([
@@ -139,7 +128,7 @@ class MovieNightRsvpTest extends TestCase
 
         $this->seeStatusCode(200);
         $this->assertSame('2026-11-03T18:00:00Z', $this->tonio()->responded_at->toIso8601ZuluString());
-        $this->assertCount(1, $this->published);
+        $this->assertCount(1, $this->outboxEvents());
     }
 
     public function test_the_host_gets_422(): void
@@ -151,7 +140,7 @@ class MovieNightRsvpTest extends TestCase
             ParticipantStatus::Accepted,
             Participant::where('movie_night_id', $this->night->id)->where('user_id', self::HOST)->first()->status,
         );
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
     }
 
     public function test_a_user_who_is_not_invited_gets_404(): void
@@ -160,7 +149,7 @@ class MovieNightRsvpTest extends TestCase
 
         $this->seeStatusCode(404)->seeJsonEquals(['message' => 'Movie night not found.']);
         $this->assertSame(0, Participant::where('user_id', self::JOY)->count());
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
     }
 
     public function test_a_night_that_is_no_longer_open_gets_422(): void
@@ -175,7 +164,7 @@ class MovieNightRsvpTest extends TestCase
         }
 
         $this->assertSame(ParticipantStatus::Pending, $this->tonio()->status);
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
     }
 
     public function test_the_status_is_validated(): void
@@ -188,7 +177,7 @@ class MovieNightRsvpTest extends TestCase
         }
 
         $this->assertSame(ParticipantStatus::Pending, $this->tonio()->status);
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
     }
 
     public function test_a_guest_gets_401_and_an_invalid_id_gets_404(): void

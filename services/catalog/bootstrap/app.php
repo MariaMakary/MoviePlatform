@@ -28,6 +28,7 @@ $app->singleton(
 
 $app->configure('app');
 $app->configure('services');
+$app->configure('events');
 
 $app->register(Illuminate\Redis\RedisServiceProvider::class);
 $app->register(MoviePlatform\Common\CommonServiceProvider::class);

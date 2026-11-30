@@ -7,19 +7,16 @@ use App\Models\UserGenre;
 use App\Services\TokenService;
 use Illuminate\Support\Facades\DB;
 use Laravel\Lumen\Testing\DatabaseTransactions;
-use MoviePlatform\Common\Integration\RabbitMqConnection;
-use PhpAmqpLib\Channel\AMQPChannel;
-use PhpAmqpLib\Message\AMQPMessage;
+use MoviePlatform\Common\Testing\InteractsWithOutbox;
 
 class FavoriteGenresTest extends TestCase
 {
     use DatabaseTransactions;
+    use InteractsWithOutbox;
 
     private const DRAMA = '0193a7b0-2222-7aaa-8bbb-000000000010';
     private const SCI_FI = '0193a7b0-2222-7aaa-8bbb-000000000011';
     private const COMEDY = '0193a7b0-2222-7aaa-8bbb-000000000012';
-
-    private array $published = [];
 
     private User $user;
 
@@ -33,15 +30,7 @@ class FavoriteGenresTest extends TestCase
             'jwt.public_key_path' => $fixtures.'/test-public.pem',
         ]);
 
-        $channel = $this->createMock(AMQPChannel::class);
-        $channel->method('basic_publish')->willReturnCallback(function (AMQPMessage $message, string $exchange, string $routingKey) {
-            $this->published[] = [$routingKey, json_decode($message->getBody(), true)];
-        });
-
-        $rabbitMq = $this->createMock(RabbitMqConnection::class);
-        $rabbitMq->method('channel')->willReturn($channel);
-        $rabbitMq->method('exchange')->willReturn('movieplatform.events');
-        $this->app->instance(RabbitMqConnection::class, $rabbitMq);
+        $this->emptyOutbox();
 
         $this->user = User::factory()->create();
     }
@@ -120,12 +109,12 @@ class FavoriteGenresTest extends TestCase
         $this->save([self::SCI_FI, self::COMEDY]);
         $this->save([]);
 
-        $this->assertCount(3, $this->published);
-        [$routingKey, $envelope] = $this->published[1];
+        $this->assertCount(3, $this->outboxEvents());
+        [$routingKey, $envelope] = $this->outboxEvents()[1];
         $this->assertSame('user.genres_updated', $routingKey);
         $this->assertSame('UserGenresUpdated', $envelope['event']);
         $this->assertSame(['user_id' => $this->user->id, 'genre_ids' => [self::SCI_FI, self::COMEDY]], $envelope['data']);
-        $this->assertSame(['user_id' => $this->user->id, 'genre_ids' => []], $this->published[2][1]['data']);
+        $this->assertSame(['user_id' => $this->user->id, 'genre_ids' => []], $this->outboxEvents()[2][1]['data']);
     }
 
     public function test_me_returns_the_genre_ids(): void
@@ -150,7 +139,7 @@ class FavoriteGenresTest extends TestCase
     public function test_invalid_lists_get_422_and_change_nothing(): void
     {
         $this->save([self::DRAMA]);
-        $this->published = [];
+        $this->emptyOutbox();
 
         $cases = [
             'missing' => [null, 'genre_ids'],
@@ -170,7 +159,7 @@ class FavoriteGenresTest extends TestCase
         }
 
         $this->assertSame([self::DRAMA], $this->storedGenres());
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
     }
 
     public function test_twenty_genres_are_allowed(): void

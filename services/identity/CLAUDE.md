@@ -14,9 +14,9 @@ Payloads and rules: `docs/events.md`.
 ## Notes
 
 - Outgoing events are classes in `app/Integration/Events` with the routing key and the payload of `docs/events.md`,
-  published after the transaction commits:
-  `$this->events->publish(UserRegistered::ROUTING_KEY, UserRegistered::data($user))`. Social login (1149) reuses
-  `UserRegistered`.
+  written to the `outbox` table inside the transaction that saves the data (task 1319, `docs/events.md`):
+  `$this->outbox->add(UserRegistered::ROUTING_KEY, UserRegistered::data($user))`; the `relay` worker sends them.
+  Social login (1149) reuses `UserRegistered`.
 - `App\Services\AuthService` does register, login, refresh and "current user": always reuse it. On an unknown email it still
   runs `Hash::check` against a fixed dummy hash, so a login takes the same time whether the email exists or not.
   Emails go through `User::normalizeEmail()` (trim + lowercase) when saved, looked up and checked for uniqueness.
@@ -28,7 +28,7 @@ Payloads and rules: `docs/events.md`.
   from `App\Services\UserService`. `UserResource` (with `email` and `role`) is only for the user's own account.
 - `App\Services\ProfileService` changes the logged-in user's own profile: name and bio, avatar, password and favorite
   genres. For genres it locks the user row while replacing the `user_genres` rows, so two saves at the same time cannot
-  collide, and publishes `UserGenresUpdated` with the full new list after the commit.
+  collide, and writes `UserGenresUpdated` with the full new list to the outbox in that transaction.
 - Avatars are files in `public/avatars/<uuid>.<ext>` (gitignored, so they stay on the laptop that runs Identity),
   served by `php -S`; `users.avatar` holds the full URL built from `APP_URL`. `ProfileService` deletes a previous avatar
   only when its URL points to that folder, never an avatar from Google or GitHub. Deleting a user (1271) deletes
@@ -37,7 +37,7 @@ Payloads and rules: `docs/events.md`.
   name.
 - User management (`/api/admin/users`, 1271): `App\Services\AdminUserService` lists users (`AdminUserResource`, with
   email, role and `is_blocked`), blocks, unblocks and deletes. Each change locks the user row and publishes
-  `UserBlocked` / `UserUnblocked` / `UserDeleted` after the commit, only when something changed. An admin cannot block
+  `UserBlocked` / `UserUnblocked` / `UserDeleted` to the outbox in the same transaction, only when something changed. An admin cannot block
   or delete their own account (`422`). Login and refresh already refuse blocked users (`AuthService::ensureNotBlocked`).
 - `Database\Seeders\AdminSeeder` (`php artisan db:seed --class=AdminSeeder`) creates `admin@kaia.com` with role admin
   from `config/admin.php`; the password is `secret('admin_password')`, at least 8 characters, or the seeder stops. If
@@ -57,7 +57,7 @@ Read `docs/lumen.md` (how to write Lumen code here), `docs/api/identity.md` (thi
 
 ## Running
 
-`composer run dev` runs `composer install` and `php artisan migrate --force`, then starts `php -S 127.0.0.1:8001 -t public` and the `mail` worker (`php artisan queue:work --tries=3 --backoff=30`). Identity publishes events but consumes none. Tests: `vendor/bin/phpunit`.
+`composer run dev` runs `composer install` and `php artisan migrate --force`, then starts `php -S 127.0.0.1:8001 -t public`, `php artisan events:relay` (sends the outbox) and the `mail` worker (`php artisan queue:work --tries=3 --backoff=30`). Identity publishes events but consumes none. Tests: `vendor/bin/phpunit`.
 
 Emails are queued, never sent during the request: `Mail::to(...)->queue(...)` puts them in the `jobs` table
 (`QUEUE_CONNECTION=database`) and the worker sends them. Sending through a real SMTP server takes several seconds,

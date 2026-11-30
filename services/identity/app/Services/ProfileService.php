@@ -10,13 +10,13 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use MoviePlatform\Common\Integration\EventPublisher;
+use MoviePlatform\Common\Integration\Outbox;
 
 class ProfileService
 {
     public const AVATAR_FOLDER = 'avatars';
 
-    public function __construct(private EventPublisher $events) {}
+    public function __construct(private Outbox $outbox) {}
 
     public function update(User $user, string $name, ?string $bio): User
     {
@@ -59,11 +59,10 @@ class ProfileService
 
             $user->genres()->delete();
             $user->genres()->createMany(array_map(fn (string $id) => ['genre_id' => strtolower($id)], array_values($genreIds)));
+            $user->load('genres');
+
+            $this->outbox->add(UserGenresUpdated::ROUTING_KEY, UserGenresUpdated::data($user));
         });
-
-        $user->load('genres');
-
-        $this->events->publish(UserGenresUpdated::ROUTING_KEY, UserGenresUpdated::data($user));
 
         return $user;
     }

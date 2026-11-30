@@ -55,9 +55,8 @@ Payloads and rules: `docs/events.md`.
   `SentimentService::analyzeReview()`:
   - one `sentiment_results` row per review (`updateOrCreate` on the unique `review_id`, Engagement's `reviews.id`, no
     foreign key), so an edit replaces the result;
-  - it runs inside the consumer's transaction, so `ReviewAnalyzed` is published with `DB::afterCommit`;
-  - tests: the test's own transaction never commits, so `SentimentTest` swaps in a transaction manager that treats
-    getting back to level 1 as the commit.
+  - it runs inside the consumer's transaction, so `ReviewAnalyzed` goes into the outbox with the result and the
+    `processed_events` row: all saved together or not at all (task 1319).
 
 ## Recommendations
 
@@ -89,4 +88,4 @@ Read `docs/lumen.md` (how to write Lumen code here), `docs/api/intelligence.md` 
 
 ## Running
 
-`composer run dev` runs `composer install` and `php artisan migrate --force`, then starts `php -S 127.0.0.1:8005 -t public` + `php artisan events:consume`. Tests: `vendor/bin/phpunit`.
+`composer run dev` runs `composer install` and `php artisan migrate --force`, then starts `php -S 127.0.0.1:8005 -t public` + `php artisan events:consume` + `php artisan events:relay`. Tests: `vendor/bin/phpunit`.

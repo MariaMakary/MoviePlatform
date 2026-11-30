@@ -6,13 +6,14 @@ use App\Integration\Events\UserFollowed;
 use App\Models\Follow;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use MoviePlatform\Common\Auth\JwtUser;
-use MoviePlatform\Common\Integration\EventPublisher;
+use MoviePlatform\Common\Integration\Outbox;
 
 class FollowService
 {
-    public function __construct(private EventPublisher $events) {}
+    public function __construct(private Outbox $outbox) {}
 
     public function follow(JwtUser $follower, string $userId): Follow
     {
@@ -22,12 +23,14 @@ class FollowService
 
         $follow = new Follow(['follower_id' => $follower->id, 'following_id' => $userId, 'created_at' => Carbon::now()]);
 
-        // One atomic statement: two requests at the same time can't both follow.
-        if (Follow::query()->insertOrIgnore($follow->getAttributes()) === 0) {
-            throw ValidationException::withMessages(['user_id' => ['You are already following this user.']]);
-        }
+        DB::transaction(function () use ($follow, $follower) {
+            // One atomic statement: two requests at the same time can't both follow.
+            if (Follow::query()->insertOrIgnore($follow->getAttributes()) === 0) {
+                throw ValidationException::withMessages(['user_id' => ['You are already following this user.']]);
+            }
 
-        $this->events->publish(UserFollowed::ROUTING_KEY, UserFollowed::data($follow, $follower->name));
+            $this->outbox->add(UserFollowed::ROUTING_KEY, UserFollowed::data($follow, $follower->name));
+        });
 
         return $follow;
     }

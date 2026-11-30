@@ -8,13 +8,12 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Laravel\Lumen\Testing\DatabaseTransactions;
-use MoviePlatform\Common\Integration\RabbitMqConnection;
-use PhpAmqpLib\Channel\AMQPChannel;
-use PhpAmqpLib\Message\AMQPMessage;
+use MoviePlatform\Common\Testing\InteractsWithOutbox;
 
 class RatingApiTest extends TestCase
 {
     use DatabaseTransactions;
+    use InteractsWithOutbox;
 
     private const ME = '0193a7c0-1111-7aaa-8bbb-000000000001';
 
@@ -26,23 +25,13 @@ class RatingApiTest extends TestCase
 
     private const OTHER_MOVIE = '0193a7c1-3333-7aaa-8bbb-000000000200';
 
-    private array $published = [];
-
     protected function setUp(): void
     {
         parent::setUp();
 
         config(['jwt.public_key_path' => base_path('tests/Fixtures/jwt/test-public.pem')]);
 
-        $channel = $this->createMock(AMQPChannel::class);
-        $channel->method('basic_publish')->willReturnCallback(function (AMQPMessage $message, string $exchange, string $routingKey) {
-            $this->published[] = [$routingKey, json_decode($message->getBody(), true), DB::transactionLevel()];
-        });
-
-        $rabbitMq = $this->createMock(RabbitMqConnection::class);
-        $rabbitMq->method('channel')->willReturn($channel);
-        $rabbitMq->method('exchange')->willReturn('movieplatform.events');
-        $this->app->instance(RabbitMqConnection::class, $rabbitMq);
+        $this->emptyOutbox();
     }
 
     protected function tearDown(): void
@@ -131,17 +120,17 @@ class RatingApiTest extends TestCase
             ->seeJson(['id' => $id, 'score' => 2]);
 
         $this->assertSame(2, Rating::ownedBy(self::ME)->sole()->score);
-        $this->assertCount(2, $this->published);
-        $this->assertSame(4, $this->published[0][1]['data']['score']);
-        $this->assertSame(2, $this->published[1][1]['data']['score']);
+        $this->assertCount(2, $this->outboxEvents());
+        $this->assertSame(4, $this->outboxEvents()[0][1]['data']['score']);
+        $this->assertSame(2, $this->outboxEvents()[1][1]['data']['score']);
     }
 
-    public function test_rating_added_is_published_with_the_agreed_payload_after_commit(): void
+    public function test_rating_added_is_queued_with_the_agreed_payload(): void
     {
         $this->json('POST', '/api/ratings', ['movie_id' => self::MOVIE, 'score' => 5], $this->auth())->seeStatusCode(200);
 
-        $this->assertCount(1, $this->published);
-        [$routingKey, $envelope, $transactionLevel] = $this->published[0];
+        $this->assertCount(1, $this->outboxEvents());
+        [$routingKey, $envelope] = $this->outboxEvents()[0];
         $this->assertSame('rating.added', $routingKey);
         $this->assertSame('RatingAdded', $envelope['event']);
         $this->assertSame([
@@ -150,7 +139,6 @@ class RatingApiTest extends TestCase
             'movie_id' => self::MOVIE,
             'score' => 5,
         ], $envelope['data']);
-        $this->assertSame(1, $transactionLevel, 'Only the test transaction may be open when the event is published.');
     }
 
     public function test_a_score_outside_1_to_5_is_rejected_and_publishes_nothing(): void
@@ -163,7 +151,7 @@ class RatingApiTest extends TestCase
         }
 
         $this->assertSame(0, Rating::ownedBy(self::ME)->count());
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
     }
 
     public function test_rating_needs_a_valid_movie_id(): void

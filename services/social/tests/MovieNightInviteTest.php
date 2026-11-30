@@ -7,15 +7,14 @@ use App\Models\Participant;
 use Firebase\JWT\JWT;
 use Illuminate\Support\Carbon;
 use Laravel\Lumen\Testing\DatabaseTransactions;
-use MoviePlatform\Common\Integration\RabbitMqConnection;
 use MoviePlatform\Common\MovieNights\MovieNightStatus;
 use MoviePlatform\Common\MovieNights\ParticipantStatus;
-use PhpAmqpLib\Channel\AMQPChannel;
-use PhpAmqpLib\Message\AMQPMessage;
+use MoviePlatform\Common\Testing\InteractsWithOutbox;
 
 class MovieNightInviteTest extends TestCase
 {
     use DatabaseTransactions;
+    use InteractsWithOutbox;
 
     private const HOST = '0193a7c0-1111-7aaa-8bbb-000000000001';
 
@@ -24,8 +23,6 @@ class MovieNightInviteTest extends TestCase
     private const TONIO = '0193a7c0-3333-7aaa-8bbb-000000000003';
 
     private const JOY = '0193a7c0-4444-7aaa-8bbb-000000000004';
-
-    private array $published = [];
 
     private MovieNight $night;
 
@@ -36,15 +33,7 @@ class MovieNightInviteTest extends TestCase
         config(['jwt.public_key_path' => base_path('tests/Fixtures/jwt/test-public.pem')]);
         Carbon::setTestNow(Carbon::parse('2026-11-03T18:00:00Z'));
 
-        $channel = $this->createMock(AMQPChannel::class);
-        $channel->method('basic_publish')->willReturnCallback(function (AMQPMessage $message, string $exchange, string $routingKey) {
-            $this->published[] = [$routingKey, json_decode($message->getBody(), true)];
-        });
-
-        $rabbitMq = $this->createMock(RabbitMqConnection::class);
-        $rabbitMq->method('channel')->willReturn($channel);
-        $rabbitMq->method('exchange')->willReturn('movieplatform.events');
-        $this->app->instance(RabbitMqConnection::class, $rabbitMq);
+        $this->emptyOutbox();
 
         $this->night = MovieNight::factory()->create(['host_id' => self::HOST, 'scheduled_at' => Carbon::parse('2026-11-07T19:00:00Z')]);
         $this->night->participants()->create(['user_id' => self::HOST, 'status' => ParticipantStatus::Accepted, 'responded_at' => Carbon::now()]);
@@ -100,9 +89,9 @@ class MovieNightInviteTest extends TestCase
     {
         $this->invite([self::MARIA, self::TONIO]);
 
-        $this->assertCount(2, $this->published);
+        $this->assertCount(2, $this->outboxEvents());
         foreach ([self::MARIA, self::TONIO] as $i => $userId) {
-            [$routingKey, $envelope] = $this->published[$i];
+            [$routingKey, $envelope] = $this->outboxEvents()[$i];
             $this->assertSame('movie_night.invite_sent', $routingKey);
             $this->assertSame('MovieNightInviteSent', $envelope['event']);
             $this->assertSame([
@@ -118,13 +107,13 @@ class MovieNightInviteTest extends TestCase
     public function test_inviting_twice_creates_no_duplicates_and_no_second_event(): void
     {
         $this->invite([self::MARIA]);
-        $this->published = [];
+        $this->emptyOutbox();
 
         $this->invite([self::MARIA, self::TONIO]);
 
         $this->seeStatusCode(200);
         $this->assertSame([self::HOST => 'accepted', self::MARIA => 'pending', self::TONIO => 'pending'], $this->participants());
-        $this->assertSame([self::TONIO], array_map(fn (array $p) => $p[1]['data']['user_id'], $this->published));
+        $this->assertSame([self::TONIO], array_map(fn (array $p) => $p[1]['data']['user_id'], $this->outboxEvents()));
     }
 
     public function test_the_host_and_users_who_already_answered_are_skipped(): void
@@ -135,7 +124,7 @@ class MovieNightInviteTest extends TestCase
 
         $this->seeStatusCode(200);
         $this->assertSame([self::HOST => 'accepted', self::MARIA => 'declined'], $this->participants());
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
     }
 
     public function test_a_participant_who_is_not_the_host_gets_403(): void
@@ -146,7 +135,7 @@ class MovieNightInviteTest extends TestCase
 
         $this->seeStatusCode(403)->seeJsonEquals(['message' => 'Only the host can invite people.']);
         $this->assertArrayNotHasKey(self::TONIO, $this->participants());
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
     }
 
     public function test_a_user_who_cannot_see_the_night_gets_404(): void
@@ -154,7 +143,7 @@ class MovieNightInviteTest extends TestCase
         $this->invite([self::TONIO], self::JOY);
 
         $this->seeStatusCode(404)->seeJsonEquals(['message' => 'Movie night not found.']);
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
     }
 
     public function test_a_night_that_is_no_longer_open_gets_422(): void
@@ -169,7 +158,7 @@ class MovieNightInviteTest extends TestCase
         }
 
         $this->assertSame([self::HOST => 'accepted'], $this->participants());
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
     }
 
     public function test_the_user_ids_are_validated(): void
@@ -193,7 +182,7 @@ class MovieNightInviteTest extends TestCase
         }
 
         $this->assertSame([self::HOST => 'accepted'], $this->participants());
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
     }
 
     public function test_twenty_users_can_be_invited_at_once(): void
@@ -202,7 +191,7 @@ class MovieNightInviteTest extends TestCase
 
         $this->seeStatusCode(200);
         $this->assertCount(21, $this->participants());
-        $this->assertCount(20, $this->published);
+        $this->assertCount(20, $this->outboxEvents());
     }
 
     public function test_the_invited_user_sees_the_night_in_their_list(): void

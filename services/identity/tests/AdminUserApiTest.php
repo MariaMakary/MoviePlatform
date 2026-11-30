@@ -11,20 +11,16 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Lumen\Testing\DatabaseTransactions;
-use MoviePlatform\Common\Integration\RabbitMqConnection;
-use PhpAmqpLib\Channel\AMQPChannel;
-use PhpAmqpLib\Message\AMQPMessage;
+use MoviePlatform\Common\Testing\InteractsWithOutbox;
 
 class AdminUserApiTest extends TestCase
 {
     use DatabaseTransactions;
+    use InteractsWithOutbox;
 
     private User $admin;
 
     private User $maria;
-
-    /** [routing key, envelope, transaction level when published] */
-    private array $published = [];
 
     private array $files = [];
 
@@ -39,14 +35,7 @@ class AdminUserApiTest extends TestCase
             'app.url' => 'http://localhost:8001',
         ]);
 
-        $channel = $this->createMock(AMQPChannel::class);
-        $channel->method('basic_publish')->willReturnCallback(function (AMQPMessage $message, string $exchange, string $routingKey) {
-            $this->published[] = [$routingKey, json_decode($message->getBody(), true), DB::transactionLevel()];
-        });
-        $rabbitMq = $this->createMock(RabbitMqConnection::class);
-        $rabbitMq->method('channel')->willReturn($channel);
-        $rabbitMq->method('exchange')->willReturn('movieplatform.events');
-        $this->app->instance(RabbitMqConnection::class, $rabbitMq);
+        $this->emptyOutbox();
 
         // Inside the test transaction: local accounts never change the lists.
         DB::table('users')->delete();
@@ -91,7 +80,7 @@ class AdminUserApiTest extends TestCase
 
     private function routingKeys(): array
     {
-        return array_column($this->published, 0);
+        return array_column($this->outboxEvents(), 0);
     }
 
     // --- Who ---
@@ -111,7 +100,7 @@ class AdminUserApiTest extends TestCase
         }
 
         $this->assertFalse($other->fresh()->is_blocked);
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
     }
 
     public function test_a_guest_gets_401(): void
@@ -185,13 +174,12 @@ class AdminUserApiTest extends TestCase
         $this->assertTrue($this->body()['data']['is_blocked']);
         $this->assertTrue($this->maria->fresh()->is_blocked);
 
-        $this->assertCount(1, $this->published);
-        [$routingKey, $envelope, $level] = $this->published[0];
+        $this->assertCount(1, $this->outboxEvents());
+        [$routingKey, $envelope] = $this->outboxEvents()[0];
         $this->assertSame('user.blocked', $routingKey);
         $this->assertSame('UserBlocked', $envelope['event']);
         $this->assertTrue(Str::isUuid($envelope['id']));
         $this->assertSame(['user_id' => $this->maria->id], $envelope['data']);
-        $this->assertSame(1, $level, 'Published after the commit, outside the service transaction.');
     }
 
     public function test_a_blocked_user_cannot_log_in_or_refresh_and_can_again_after_unblock(): void
@@ -212,8 +200,8 @@ class AdminUserApiTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->json('POST', '/api/login', ['email' => 'maria@example.com', 'password' => 'password'])->seeStatusCode(200);
         $this->assertSame(['user.blocked', 'user.unblocked'], $this->routingKeys());
-        $this->assertSame(['user_id' => $this->maria->id], $this->published[1][1]['data']);
-        $this->assertSame('UserUnblocked', $this->published[1][1]['event']);
+        $this->assertSame(['user_id' => $this->maria->id], $this->outboxEvents()[1][1]['data']);
+        $this->assertSame('UserUnblocked', $this->outboxEvents()[1][1]['event']);
     }
 
     public function test_blocking_twice_or_unblocking_an_active_user_publishes_nothing_more(): void
@@ -236,7 +224,7 @@ class AdminUserApiTest extends TestCase
         $this->assertSame('You cannot delete your own account.', $this->body()['message']);
 
         $this->assertFalse($this->admin->fresh()->is_blocked);
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
     }
 
     public function test_unknown_or_malformed_ids_give_404(): void
@@ -249,7 +237,7 @@ class AdminUserApiTest extends TestCase
         }
 
         $this->json('PATCH', '/api/admin/users/not-a-uuid/block', [], $this->as($this->admin))->seeStatusCode(404);
-        $this->assertSame([], $this->published);
+        $this->assertSame([], $this->outboxEvents());
     }
 
     // --- DELETE ---
@@ -273,12 +261,11 @@ class AdminUserApiTest extends TestCase
         $this->assertNull(PasswordResetToken::find('maria@example.com'));
         $this->assertFileDoesNotExist($avatar);
 
-        $this->assertCount(1, $this->published);
-        [$routingKey, $envelope, $level] = $this->published[0];
+        $this->assertCount(1, $this->outboxEvents());
+        [$routingKey, $envelope] = $this->outboxEvents()[0];
         $this->assertSame('user.deleted', $routingKey);
         $this->assertSame('UserDeleted', $envelope['event']);
         $this->assertSame(['user_id' => $this->maria->id], $envelope['data']);
-        $this->assertSame(1, $level);
 
         $this->json('GET', "/api/users/{$this->maria->id}")->seeStatusCode(404);
     }

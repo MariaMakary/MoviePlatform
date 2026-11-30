@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'outbox' => true,
+
     'queue' => 'social.events',
 
     'bindings' => [

@@ -2,6 +2,7 @@
 
 namespace MoviePlatform\Common\Tests;
 
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use MoviePlatform\Common\CommonServiceProvider;
 use MoviePlatform\Common\Integration\EventPublisher;
@@ -112,6 +113,43 @@ class EventPublisherTest extends TestCase
             $publisher->publish('review.created', [])['id'],
             $publisher->publish('review.created', [])['id'],
         );
+    }
+
+    public function test_envelope_keeps_a_given_id_and_time_in_utc(): void
+    {
+        $envelope = EventPublisher::envelope('user.followed', ['a' => 1], '0193a7c0-9999-7aaa-8bbb-000000000001', Carbon::parse('2026-11-18T14:00:00+02:00'));
+
+        $this->assertSame('UserFollowed', $envelope['event']);
+        $this->assertSame('0193a7c0-9999-7aaa-8bbb-000000000001', $envelope['id']);
+        $this->assertSame('2026-11-18T12:00:00Z', $envelope['occurred_at']);
+        $this->assertSame(['a' => 1], $envelope['data']);
+    }
+
+    public function test_send_with_confirm_waits_for_rabbitmq_to_accept_the_message(): void
+    {
+        $channel = $this->createMock(AMQPChannel::class);
+        $channel->expects($this->once())->method('confirm_select');
+        $channel->expects($this->once())->method('basic_publish');
+        $channel->expects($this->once())->method('wait_for_pending_acks')->with(5);
+
+        $rabbitMq = $this->createMock(RabbitMqConnection::class);
+        $rabbitMq->method('channel')->willReturn($channel);
+        $rabbitMq->method('exchange')->willReturn('movieplatform.events');
+
+        (new EventPublisher($rabbitMq))->send('user.followed', EventPublisher::envelope('user.followed', []), confirm: true);
+    }
+
+    public function test_send_without_confirm_does_not_wait(): void
+    {
+        $channel = $this->createMock(AMQPChannel::class);
+        $channel->expects($this->never())->method('confirm_select');
+        $channel->expects($this->never())->method('wait_for_pending_acks');
+
+        $rabbitMq = $this->createMock(RabbitMqConnection::class);
+        $rabbitMq->method('channel')->willReturn($channel);
+        $rabbitMq->method('exchange')->willReturn('movieplatform.events');
+
+        (new EventPublisher($rabbitMq))->send('user.followed', EventPublisher::envelope('user.followed', []));
     }
 
     public function test_missing_credentials_fail_clearly(): void

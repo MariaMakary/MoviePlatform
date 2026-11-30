@@ -34,7 +34,7 @@
             "Composer\\Config::disableProcessTimeout",
             "@composer install --no-interaction",
             "@php artisan migrate --force",
-            "npx concurrently@9 -c \"#93c5fd\" -n server \"php -S 127.0.0.1:8002 -t public\""
+            "npx concurrently@9 --restart-tries -1 --restart-after 5000 -c \"#93c5fd,#f9a8d4\" -n server,relay \"php -S 127.0.0.1:8002 -t public\" \"php artisan events:relay\""
         ],
         "post-root-package-install": [
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\""

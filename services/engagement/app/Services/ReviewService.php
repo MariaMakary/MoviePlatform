@@ -11,11 +11,11 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use MoviePlatform\Common\Integration\EventPublisher;
+use MoviePlatform\Common\Integration\Outbox;
 
 class ReviewService
 {
-    public function __construct(private EventPublisher $events) {}
+    public function __construct(private Outbox $outbox) {}
 
     public function forMovie(string $movieId): Builder
     {
@@ -40,12 +40,15 @@ class ReviewService
     public function create(string $userId, string $movieId, string $body): Review
     {
         try {
-            $review = DB::transaction(fn () => Review::create(['user_id' => $userId, 'movie_id' => $movieId, 'body' => $body]));
+            $review = DB::transaction(function () use ($userId, $movieId, $body) {
+                $review = Review::create(['user_id' => $userId, 'movie_id' => $movieId, 'body' => $body]);
+                $this->outbox->add(ReviewCreated::ROUTING_KEY, ReviewCreated::data($review));
+
+                return $review;
+            });
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['movie_id' => ['You already reviewed this movie.']]);
         }
-
-        $this->events->publish(ReviewCreated::ROUTING_KEY, ReviewCreated::data($review));
 
         return $this->find($review->id);
     }
@@ -56,9 +59,10 @@ class ReviewService
             return $review;
         }
 
-        DB::transaction(fn () => $review->update(['body' => $body]));
-
-        $this->events->publish(ReviewUpdated::ROUTING_KEY, ReviewUpdated::data($review));
+        DB::transaction(function () use ($review, $body) {
+            $review->update(['body' => $body]);
+            $this->outbox->add(ReviewUpdated::ROUTING_KEY, ReviewUpdated::data($review));
+        });
 
         return $this->find($review->id);
     }

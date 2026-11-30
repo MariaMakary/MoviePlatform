@@ -24,7 +24,7 @@ Payloads and rules: `docs/events.md`.
   voting.
 - `App\Services\ParticipantService` changes who takes part: invites and RSVP. It locks the night row
   (`lockForUpdate`) for the whole change, so two requests on the same night at the same time cannot collide, and
-  publishes its events after the commit. Order of checks: not a participant → `404`, then the role check (invite: not
+  writes its events to the outbox in the same transaction. Order of checks: not a participant → `404`, then the role check (invite: not
   the host → `403`; RSVP: the host → `422`), then night not `open` → `422` (`abort(422, '…')`, no field). An RSVP with
   the same answer as before changes nothing and publishes nothing.
 - `MovieNightService::lock($id, $userId)` (the night locked for the transaction, `404` for non-participants) and
@@ -34,7 +34,7 @@ Payloads and rules: `docs/events.md`.
   `candidate_id` must be one of the tied ones. It gets the winner's title from Catalog through
   `App\Integration\Clients\CatalogClient` (`InternalClient`, `GET /api/internal/movies`) inside the transaction, so
   Catalog down (`503`) or a movie Catalog no longer has (`422`) rolls everything back. `MovieNightFinalized` is
-  published after the commit. `cancel` (host only) only sets `cancelled`, with no event.
+  written to the outbox in that transaction. `cancel` (host only) only sets `cancelled`, with no event.
 - `App\Services\VotingService` adds and removes candidates and votes, under the same night lock. Adding and voting
   need an `accepted` participant (`403` otherwise); removing needs who added the movie or the host. After the
   transaction it broadcasts `App\Events\VotesUpdated` (`ShouldBroadcastNow`: Social has no queue worker) with the
@@ -113,4 +113,4 @@ Read `docs/lumen.md` (how to write Lumen code here), `docs/api/social.md` (this 
 
 ## Running
 
-`composer run dev` runs `composer install` and `php artisan migrate --force`, then starts `php -S 127.0.0.1:8004 -t public` + `php artisan events:consume`. Tests: `vendor/bin/phpunit`.
+`composer run dev` runs `composer install` and `php artisan migrate --force`, then starts `php -S 127.0.0.1:8004 -t public` + `php artisan events:consume` + `php artisan events:relay`. Tests: `vendor/bin/phpunit`.

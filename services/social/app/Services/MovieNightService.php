@@ -13,13 +13,13 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use MoviePlatform\Common\Auth\JwtUser;
-use MoviePlatform\Common\Integration\EventPublisher;
+use MoviePlatform\Common\Integration\Outbox;
 use MoviePlatform\Common\MovieNights\MovieNightStatus;
 use MoviePlatform\Common\MovieNights\ParticipantStatus;
 
 class MovieNightService
 {
-    public function __construct(private EventPublisher $events, private CatalogClient $catalog) {}
+    public function __construct(private Outbox $outbox, private CatalogClient $catalog) {}
 
     public function create(JwtUser $host, array $data): MovieNight
     {
@@ -94,7 +94,7 @@ class MovieNightService
 
     public function finalize(JwtUser $host, string $id, ?string $candidateId): void
     {
-        [$night, $guestIds, $title] = DB::transaction(function () use ($host, $id, $candidateId) {
+        DB::transaction(function () use ($host, $id, $candidateId) {
             $night = $this->lock($id, $host->id);
 
             if ($night->host_id !== $host->id) {
@@ -122,10 +122,8 @@ class MovieNightService
                 ->pluck('user_id')
                 ->all();
 
-            return [$night, $guestIds, $title];
+            $this->outbox->add(MovieNightFinalized::ROUTING_KEY, MovieNightFinalized::data($night, $guestIds, $title));
         });
-
-        $this->events->publish(MovieNightFinalized::ROUTING_KEY, MovieNightFinalized::data($night, $guestIds, $title));
     }
 
     public function cancel(JwtUser $host, string $id): void
