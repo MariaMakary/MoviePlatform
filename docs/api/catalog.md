@@ -122,7 +122,10 @@ list not cached)
 TMDB's popular movies, 20 per page, as movie cards with their **Catalog** ids. Every movie on the page is made sure to
 exist in Catalog: a movie seen for the first time is created from the list data (title, overview, poster, release date,
 `vote_average`, genres) without an extra TMDB call, and gets its full details (cast, runtime, trailer) when it is first
-opened (`GET /api/movies/{id}`). A movie already in Catalog is used as it is (an admin's edits are kept).
+opened (`GET /api/movies/{id}`). A movie already in Catalog is used as it is, except that it takes the list's current
+`vote_average`, so a card never shows the rating from its first import (task 1332). An admin-edited movie
+(`is_edited`) keeps everything, and a list without a rating leaves the saved one. This applies to every list that
+saves movies (popular, upcoming, search, discover, similar, a person's films).
 
 The pages are TMDB's: `last_page` is at most 500 and `total` at most 10 000 (TMDB serves no more). Each TMDB page is
 cached for **2 hours**, so a page opened again in that time does not call TMDB.

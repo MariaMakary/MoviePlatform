@@ -136,6 +136,33 @@ class MovieListTest extends TestCase
         $this->assertSame('Title fixed by an admin', $card['title']);
     }
 
+    public function test_an_existing_movie_takes_the_lists_current_rating(): void
+    {
+        // Imported with no votes yet (0), rated since on TMDB: the card must not keep showing 0.0 (task 1332).
+        $movie = Movie::factory()->create(['tmdb_id' => 900500101, 'vote_average' => 0]);
+        $title = $movie->title;
+
+        $this->get('/api/movies/popular')->seeStatusCode(200);
+
+        $movie->refresh();
+        $this->assertSame('7.3', $movie->vote_average);
+        $this->assertSame($title, $movie->title, 'Only the rating comes from the list.');
+        $this->assertSame(7.3, $this->body()['data'][0]['vote_average']);
+    }
+
+    public function test_an_edited_movie_or_a_list_without_rating_keeps_the_saved_rating(): void
+    {
+        $edited = Movie::factory()->create(['tmdb_id' => 900500101, 'vote_average' => 6.0, 'is_edited' => true]);
+        $unrated = Movie::factory()->create(['tmdb_id' => 900599999, 'vote_average' => 6.5]);
+        $this->upcoming = [$this->tmdbMovie(900599999, ['vote_average' => null, 'release_date' => '2099-01-01'])];
+
+        $this->get('/api/movies/popular')->seeStatusCode(200);
+        $this->get('/api/movies/upcoming')->seeStatusCode(200);
+
+        $this->assertSame('6.0', $edited->refresh()->vote_average);
+        $this->assertSame('6.5', $unrated->refresh()->vote_average);
+    }
+
     public function test_upcoming_keeps_only_future_release_dates(): void
     {
         $tomorrow = Carbon::tomorrow('UTC')->toDateString();
