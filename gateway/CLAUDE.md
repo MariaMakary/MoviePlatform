@@ -157,8 +157,8 @@ resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js
 - **Movie cards** (1339): always `<x-movie-card>`, never a card of your own. Its bookmark needs the page's watchlist
   state: `use LoadsWatchlistState` (with `WithServiceFallback`) and pass `'watchlist' => $this->watchlistFor($movies)`
   to the view, then `:watchlist="$watchlist"` to every card: one Engagement call for the whole page. Add
-  `:bookmark-key="'…-'"` when one component can show the same movie twice, and `:bookmark="false"` only where the
-  page already has its own watchlist action.
+  `:bookmark-key="'…-'"` when one component can show the same movie twice, `:eager="true"` on the first ~6 visible
+  posters of a page (1344), and `:bookmark="false"` only where the page already has its own watchlist action.
 - **Form errors** (1362): after a failed submit, `resources/js/focus-first-error.js` moves keyboard focus to the
   form's first `[aria-invalid="true"]` field, on every Livewire form, with nothing to add. So every field with an
   error needs `aria-invalid="true"` and `aria-describedby="<field>-error"` on the control, and that `id` on its

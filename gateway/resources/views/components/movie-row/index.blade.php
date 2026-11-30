@@ -30,8 +30,8 @@
 
         @if ($more)
             <div role="listitem" x-intersect="$wire.{{ $more }}" class="w-36 shrink-0 sm:w-40 lg:w-44" aria-label="Loading more movies">
-                <div class="aspect-2/3 animate-pulse rounded-xl bg-surface-1 ring-1 ring-line"></div>
-                <div class="mt-2 h-4 w-3/4 animate-pulse rounded bg-surface-1"></div>
+                <div class="aspect-2/3 animate-pulse rounded-xl bg-surface-1 ring-1 ring-line motion-reduce:animate-none"></div>
+                <div class="mt-2 h-4 w-3/4 animate-pulse rounded bg-surface-1 motion-reduce:animate-none"></div>
             </div>
         @endif
     </div>

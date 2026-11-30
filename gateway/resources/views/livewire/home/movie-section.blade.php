@@ -14,9 +14,9 @@
         <x-movie-row :label="$title" :more="$more">
             @foreach ($movies[$section] as $movie)
                 <x-movie-row.item wire:key="{{ $section }}-{{ $movie['id'] }}">
-                    {{-- A movie can be in both rows, hence the key. --}}
+                    {{-- The first row's first posters load at once (1344); a movie can be in both rows, hence the key. --}}
                     <x-movie-card :movie="$movie" :href="route('movies.show', $movie['id'])" :show-release-date="$showReleaseDate"
-                                  :watchlist="$inWatchlist" :bookmark-key="$section.'-'" />
+                                  :watchlist="$inWatchlist" :bookmark-key="$section.'-'" :eager="$loop->index < 6 && $section === 'popular'" />
                 </x-movie-row.item>
             @endforeach
         </x-movie-row>
