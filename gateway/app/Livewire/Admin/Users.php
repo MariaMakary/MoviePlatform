@@ -11,6 +11,7 @@ use App\Services\Clients\IdentityClient;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -20,6 +21,7 @@ use Livewire\Component;
  * /admin/users: user management (1273), on Identity's admin endpoints (1271). Blocking and deleting go through Identity
  * only: its events make Engagement, Social, Intelligence and Notification hide or delete the user's data.
  */
+#[Layout('layouts.admin')]
 #[Title('Users · Admin')]
 class Users extends Component
 {

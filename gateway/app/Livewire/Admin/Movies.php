@@ -7,11 +7,13 @@ use App\Livewire\Concerns\WithServiceFallback;
 use App\Services\Clients\CatalogClient;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
+#[Layout('layouts.admin')]
 #[Title('Movies · Admin')]
 class Movies extends Component
 {

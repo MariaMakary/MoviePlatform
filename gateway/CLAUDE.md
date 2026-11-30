@@ -11,7 +11,7 @@ app/Livewire/<Module>/         Auth, Catalog, Engagement, Social, Intelligence, 
 app/Services/Clients/          BaseClient + one client per service (IdentityClient, CatalogClient, …)
 app/Services/Aggregators/      combine several services for one page (e.g. MoviePageAggregator)
 resources/views/components/    shared: x-logo, x-nav-link, x-skip-link, x-date, x-date-block, x-flash, x-movie-card, x-movie-row (+ .item), x-rating-stars, x-avatar, x-avatar-stack, x-pill, x-button, x-input, x-modal, x-empty-state, x-service-unavailable, x-error-page, x-search-spinner, x-icons.star / bookmark / plus / weather
-resources/views/layouts/       app.blade.php (header, phone tab bar, flash area, footer) + partials/ (navigation, account-menu, footer)
+resources/views/layouts/       app.blade.php (header, phone tab bar, flash area, footer), admin.blade.php (admin top bar and sidebar) + partials/ (head, navigation, account-menu, footer)
 resources/views/livewire/<module>/
 resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js)
 ```
@@ -55,11 +55,13 @@ resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js
 - **Protected pages:** add `->middleware('auth.jwt')` to the route. A guest is sent to `/login` and comes back to that
   page after logging in. It also protects the page's Livewire actions (persistent middleware).
 - **Admin pages:** add the route to the `/admin` group in `routes/web.php` (`auth.jwt` sends guests to `/login`,
-  `admin.page` gives others a 403), wrap the view in `<x-admin.layout title="…">` and add the link to that component's
-  side menu. The alias is `admin.page` because `admin` is taken by `packages/common` (JWT bearer token). This only
-  guards the page: the service still checks the token on every admin endpoint. The side menu finds the current page
-  with `Livewire::originalPath()`, so the link stays active after a Livewire update (`routeIs()` is false there).
-  The pages so far are listed under "Admin pages" below.
+  `admin.page` gives others a 403), put `#[Layout('layouts.admin')]` on the component, wrap the view in
+  `<x-admin.layout title="…" description="…">` (the page heading) and add the link to `$links` in
+  `layouts/admin.blade.php`. The alias is `admin.page` because `admin` is taken by `packages/common` (JWT bearer
+  token). This only guards the page: the service still checks the token on every admin endpoint. The admin layout
+  (1345) has no member navbar: a slim top bar (logo, "Admin" tag, Back to KAIA, account menu) and a sidebar that
+  marks the current page with `routeIs()` (the layout is drawn only on a full page load, never in a Livewire update);
+  below `md` the sidebar opens from a menu button in the top bar. The pages so far are listed under "Admin pages" below.
 - **Token renewal:** `RefreshJwt` runs on every web request. When a logged-in user's token expires in less than 10
   minutes, it calls Identity's `POST /api/token/refresh` and stores the new token, so an active user stays logged in.
   Identity refusing (401/403: expired, deleted or blocked) logs the user out to `/login` with a message; Identity down

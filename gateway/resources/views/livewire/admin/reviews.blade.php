@@ -11,7 +11,7 @@
     $confirmation = $confirmations[$pendingAction ?? ''] ?? null;
 @endphp
 
-<x-admin.layout title="Reviews">
+<x-admin.layout title="Reviews" description="Hide, show again or delete reviews. Filter them by sentiment, movie or status.">
     <div class="flex flex-wrap items-end gap-3">
         <div class="w-full sm:w-44">
             <label for="filter-sentiment" class="mb-1 block text-xs font-medium text-muted">Sentiment</label>

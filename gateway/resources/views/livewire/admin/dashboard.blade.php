@@ -1,4 +1,4 @@
-<x-admin.layout title="Dashboard">
+<x-admin.layout title="Dashboard" description="Last 30 days. Each block loads from its own service.">
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         @include('livewire.admin.partials.stat-card', [
             'label' => 'Users',

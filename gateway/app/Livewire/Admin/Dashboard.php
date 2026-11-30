@@ -9,9 +9,11 @@ use App\Services\Clients\IdentityClient;
 use App\Services\Clients\SocialClient;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
+use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
+#[Layout('layouts.admin')]
 #[Title('Admin')]
 class Dashboard extends Component
 {
