@@ -3,6 +3,7 @@
 namespace App\Livewire\Catalog;
 
 use App\Exceptions\ServiceRequestException;
+use App\Livewire\Concerns\LoadsWatchlistState;
 use App\Livewire\Concerns\WithServiceFallback;
 use App\Services\Clients\CatalogClient;
 use Illuminate\Contracts\View\View;
@@ -11,6 +12,7 @@ use Livewire\Component;
 
 class GenreBrowser extends Component
 {
+    use LoadsWatchlistState;
     use WithServiceFallback;
 
     #[Locked]
@@ -63,6 +65,7 @@ class GenreBrowser extends Component
         return view('livewire.catalog.genre-browser', [
             'genres' => $genres,
             'selected' => $selected,
+            'watchlist' => $this->watchlistFor($this->movies),
         ]);
     }
 

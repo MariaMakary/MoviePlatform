@@ -78,7 +78,7 @@
                     <li wire:key="candidate-{{ $candidate['id'] }}"
                         @class(['flex flex-col gap-2 rounded-2xl p-2 ring-1 transition', 'bg-cerulean/10 ring-cerulean' => $mine, 'bg-surface-1 ring-line' => ! $mine])>
                         @if ($candidate['card'])
-                            <x-movie-card :movie="$candidate['card']" :href="route('movies.show', $candidate['card']['id'])" />
+                            <x-movie-card :movie="$candidate['card']" :href="route('movies.show', $candidate['card']['id'])" :watchlist="$watchlist" />
                         @else
                             <div class="flex aspect-2/3 items-center justify-center rounded-xl bg-surface-1 px-2 text-center text-sm text-muted ring-1 ring-line">{{ $title }}</div>
                         @endif

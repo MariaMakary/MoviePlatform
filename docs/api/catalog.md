@@ -106,8 +106,10 @@ open. A movie added by an admin (no `tmdb_id`) is never synced, and an admin's e
 
 ### GET /api/movies/{id}/similar
 
-Up to **12** movies TMDB finds similar to this one, as movie cards with their Catalog ids, in TMDB's order (the movie
-itself is never in the list). New movies are created from the list data as in popular. TMDB's answer is cached for
+Up to **12** movies related to this one, as movie cards with their Catalog ids, in TMDB's order (the movie itself is
+never in the list). They are TMDB's **recommendations** (`/movie/{id}/recommendations`: what TMDB users who liked it also
+watched, so Iron Man gives Iron Man 2 and The Avengers); when TMDB has none, its **similar** movies
+(`/movie/{id}/similar`: same keywords and genres) instead (task 1333). New movies are created from the list data as in popular. TMDB's answer is cached for
 **2 hours**. A movie added by an admin (no `tmdb_id`), or one TMDB no longer knows, gives an empty list. Not paginated.
 
 **Who:** guest
@@ -122,7 +124,10 @@ list not cached)
 TMDB's popular movies, 20 per page, as movie cards with their **Catalog** ids. Every movie on the page is made sure to
 exist in Catalog: a movie seen for the first time is created from the list data (title, overview, poster, release date,
 `vote_average`, genres) without an extra TMDB call, and gets its full details (cast, runtime, trailer) when it is first
-opened (`GET /api/movies/{id}`). A movie already in Catalog is used as it is (an admin's edits are kept).
+opened (`GET /api/movies/{id}`). A movie already in Catalog is used as it is, except that it takes the list's current
+`vote_average`, so a card never shows the rating from its first import (task 1332). An admin-edited movie
+(`is_edited`) keeps everything, and a list without a rating leaves the saved one. This applies to every list that
+saves movies (popular, upcoming, search, discover, similar, a person's films).
 
 The pages are TMDB's: `last_page` is at most 500 and `total` at most 10 000 (TMDB serves no more). Each TMDB page is
 cached for **2 hours**, so a page opened again in that time does not call TMDB.
@@ -191,7 +196,9 @@ unknown `sort`, or `page` not an integer from 1 to 500
 
 Like `GET /api/movies/popular`, for movies coming out soon in the configured region (`TMDB_REGION`, default `US`).
 Only movies with a release date **after today (UTC)** are kept, so a page can hold fewer than 20 movies; `meta` stays
-TMDB's.
+TMDB's. Both dates must be in the future: TMDB's date in the region (from the list) and the movie's `release_date` in
+Catalog, which the card shows (its first release anywhere, sometimes earlier). So Upcoming never shows a past date
+(task 1334).
 
 **Who:** guest
 
@@ -289,9 +296,9 @@ What a taste profile is built from: the movie's Catalog genre, cast and director
 
 ### GET /api/internal/movies/{id}/similar
 
-The same list as the public `GET /api/movies/{id}/similar`: up to **12** movie cards TMDB finds similar, in TMDB's
-order, never the movie itself. A similar movie that is not in the local database yet is created from the list data,
-like `GET /api/movies/popular`. TMDB's answer is cached in Redis for 2 hours (`tmdb:similar:<tmdb_id>`). A movie
+The same list as the public `GET /api/movies/{id}/similar`: up to **12** related movie cards (TMDB's recommendations,
+or its similar movies when there are none), in TMDB's order, never the movie itself. A similar movie that is not in the local database yet is created from the list data,
+like `GET /api/movies/popular`. TMDB's answer (whichever of the two was used) is cached in Redis for 2 hours (`tmdb:similar:<tmdb_id>`). A movie
 without a `tmdb_id` (added by an admin), or one TMDB no longer knows, gives `{"data": []}`.
 
 **Who:** service (`X-Service-Token`)

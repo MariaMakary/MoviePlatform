@@ -2,7 +2,7 @@
     $label = ! $loggedIn ? 'Log in to add' : ($inWatchlist ? 'In watchlist' : 'Add to watchlist');
     $filled = $loggedIn && $inWatchlist;
     $classes = $compact
-        ? 'inline-flex h-9 w-9 items-center justify-center rounded-full bg-jet/80 text-fg ring-1 ring-line-strong backdrop-blur transition hover:bg-jet hover:text-fg'
+        ? 'group/bm inline-flex h-11 w-11 items-center justify-center rounded-full text-fg'
         : 'inline-flex items-center gap-2 rounded-lg bg-surface-1 px-3 py-2 text-sm font-semibold text-fg ring-1 ring-line transition hover:bg-surface-2';
     if ($primary) {
         // The movie page's one pink button (1340): 48 px, full width in the phone action bar.
@@ -23,6 +23,14 @@
                 title="{{ $label }}"
                 @class([$classes, 'focus-visible:ring-2 focus-visible:ring-cerulean focus-visible:outline-none disabled:opacity-50'])>
             <x-icons.bookmark :filled="$filled" @class(['h-5 w-5', 'text-neon-rose' => $filled && ! $primary]) />
+            @if ($compact)
+                {{-- Card bookmark (1339): 44 px to tap, a 34 px circle to see; blue when in the watchlist. --}}
+                <span class="inline-flex h-8.5 w-8.5 items-center justify-center rounded-full bg-jet/85 transition group-hover/bm:bg-jet">
+                    <x-icons.bookmark :filled="$filled" @class(['h-4.5 w-4.5', 'text-cerulean-light' => $filled]) />
+                </span>
+            @else
+                <x-icons.bookmark :filled="$filled" @class(['h-5 w-5', 'text-neon-rose' => $filled]) />
+            @endif
             <span @class(['sr-only' => $compact])>{{ $label }}</span>
         </button>
     @endif

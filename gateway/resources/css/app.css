@@ -5,6 +5,8 @@
 @source '../**/*.blade.php';
 @source '../**/*.js';
 
+@custom-variant touch (@media (pointer: coarse), (width < 40rem));
+
 [x-cloak] {
     display: none !important;
 }
@@ -21,6 +23,7 @@
     --color-cerulean: #007ba7;
     --color-cerulean-light: #3eb1de;
     --color-neon-rose: #ff2d95;
+    --color-success: #4fc98a;
 
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
@@ -28,10 +31,58 @@
 }
 
 @layer base {
+    :root {
+        color-scheme: dark;
+    }
+
     h1,
     h2,
     h3 {
         font-family: var(--font-display);
         letter-spacing: -0.01em;
+    }
+}
+
+@keyframes toast-timer {
+    from {
+        width: 100%;
+    }
+
+    to {
+        width: 0;
+    }
+}
+
+@media (pointer: coarse), (width < 40rem) {
+    button,
+    select,
+    textarea,
+    input:not([type='checkbox'], [type='radio'], [type='range'], [type='hidden'], [type='file']) {
+        min-height: 2.75rem;
+    }
+
+    button {
+        min-width: 2.75rem;
+    }
+
+    select,
+    textarea,
+    input:not([type='checkbox'], [type='radio'], [type='range'], [type='hidden'], [type='file']) {
+        font-size: 1rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+        transition-duration: 0s !important;
+        transition-delay: 0s !important;
+        scroll-behavior: auto !important;
+    }
+
+    :not(.animate-spin, .toast-timer) {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
     }
 }

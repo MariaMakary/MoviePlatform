@@ -32,6 +32,7 @@
                     ['cerulean', 'bg-cerulean', 'Blue fills, with white text'],
                     ['cerulean-light', 'bg-cerulean-light', 'Links and small blue text'],
                     ['neon-rose', 'bg-neon-rose', 'The main button, with jet text'],
+                    ['success', 'bg-success', 'Success toast edge and icon'],
                 ] as [$name, $swatch, $use])
                     <div class="overflow-hidden rounded-xl border border-line">
                         <div class="h-12 {{ $swatch }}"></div>
@@ -79,8 +80,8 @@
         </section>
 
         <section class="space-y-4">
-            <h2 class="text-lg font-semibold text-fg"><code>&lt;x-movie-card :movie="$movie" href="…" :show-release-date="true" /&gt;</code></h2>
-            <p class="text-sm text-muted">Takes a Catalog movie card (<code>poster_url</code>, <code>year</code>, <code>release_date</code>) or raw TMDB fields (<code>poster_path</code>). The last card shows the release date instead of the year.</p>
+            <h2 class="text-lg font-semibold text-fg"><code>&lt;x-movie-card :movie="$movie" href="…" :watchlist="$watchlist" /&gt;</code></h2>
+            <p class="text-sm text-muted">The one movie card (1339, mockup <code>components-desktop.jpg</code>). Takes a Catalog movie card (<code>poster_url</code>, <code>year</code>, <code>release_date</code>) or raw TMDB fields (<code>poster_path</code>). Rating top-left, or a blue <strong>New</strong> when TMDB has no votes yet (1327). Bookmark top-right: pass the page's state from <code>LoadsWatchlistState::watchlistFor($movies)</code> as <code>:watchlist</code>; a guest's bookmark goes to log in; <code>:bookmark="false"</code> hides it; <code>:bookmark-key="'row-'"</code> when a movie can appear twice in one component. Without a poster the title is written on the card. <code>:show-release-date="true"</code> shows the date instead of the year.</p>
             <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
                 @foreach ($movies as $movie)
                     <x-movie-card :movie="$movie" href="#" />
@@ -92,6 +93,13 @@
                     'year' => 2026,
                     'release_date' => '2026-12-18',
                     'vote_average' => null,
+                ]" />
+                <x-movie-card href="#" :movie="[
+                    'id' => '0193a7c1-3333-7aaa-8bbb-000000000105',
+                    'title' => 'A locally added movie with a long title',
+                    'poster_url' => null,
+                    'year' => 2026,
+                    'vote_average' => 6.4,
                 ]" />
             </div>
         </section>
@@ -212,6 +220,12 @@
         <section class="space-y-4">
             <h2 class="text-lg font-semibold text-fg"><code>&lt;x-date :value="$utc" /&gt;</code> and <code>&lt;x-flash /&gt;</code></h2>
             <p class="text-sm text-muted">2026-11-03T18:20:00Z is shown as <x-date value="2026-11-03T18:20:00Z" class="font-semibold text-fg" />.</p>
+            <p class="text-sm text-muted">Toasts: <a href="{{ request()->url() }}?toast=success" class="text-cerulean-light hover:underline">success</a>, <a href="{{ request()->url() }}?toast=info" class="text-cerulean-light hover:underline">info</a>, <a href="{{ request()->url() }}?toast=error" class="text-cerulean-light hover:underline">error</a>.</p>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="text-lg font-semibold text-fg"><code>&lt;x-skip-link /&gt;</code></h2>
+            <p class="text-sm text-muted">First thing in every layout's <code>&lt;body&gt;</code>; jumps to <code>&lt;main id="main" tabindex="-1"&gt;</code>. Hidden until focused: press Tab on any page.</p>
         </section>
     </div>
 @endsection

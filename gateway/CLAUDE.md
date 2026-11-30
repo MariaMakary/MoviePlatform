@@ -56,17 +56,7 @@ resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js
   side menu. The alias is `admin.page` because `admin` is taken by `packages/common` (JWT bearer token). This only
   guards the page: the service still checks the token on every admin endpoint. The side menu finds the current page
   with `Livewire::originalPath()`, so the link stays active after a Livewire update (`routeIs()` is false there).
-  Pages so far: **Dashboard** (`/admin`, `App\Livewire\Admin\Dashboard`, 1269: the `GET /api/stats` of Identity,
-  Engagement and Social, plus Catalog's `genre-counts` with Engagement's `movie_counts`; each block uses its own
-  `fromService` section, so a stopped service only empties its own cards, charts and tables. Charts:
-  `@include('livewire.admin.partials.chart', [...])` with `{type: line|bar|doughnut, labels, values}`; the view calls
-  `window.mountAdminChart($el)` from `x-init`, which loads Chart.js only on that page), **Movies** (`/admin/movies`, `App\Livewire\Admin\Movies`: Catalog's admin endpoints; edit
-  and delete in `x-modal`s; every change flashes and redirects to the same search and page), **Reviews**
-  (`/admin/reviews`, `App\Livewire\Admin\Reviews`: Engagement's admin endpoints; hide, unhide and delete go through
-  one `x-modal` confirmation, `confirm($action, $id)` then `apply`) and **Users** (`/admin/users`,
-  `App\Livewire\Admin\Users`: blocks, unblocks and deletes through Identity only, whose events do the rest in the other
-  services; one `x-modal` confirmation, `confirm($action, $id, $name)` then `apply`; the admin's own row has no
-  buttons). Reviews and Users go back to the last page that still has rows when an action empties the current one.
+  The pages so far are listed under "Admin pages" below.
 - **Token renewal:** `RefreshJwt` runs on every web request. When a logged-in user's token expires in less than 10
   minutes, it calls Identity's `POST /api/token/refresh` and stores the new token, so an active user stays logged in.
   Identity refusing (401/403: expired, deleted or blocked) logs the user out to `/login` with a message; Identity down
@@ -97,14 +87,29 @@ resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js
   descriptions, reviews, messages) gets `wrap-anywhere`, so a long word or link breaks instead of widening the page.
   A dropdown wider than about 250 px is `fixed inset-x-4` on phones and `sm:absolute` from 640 px. A row with a title
   and a button gets `flex-wrap`.
+- **Touch targets** (1360): on touch screens and below `sm`, `app.css` makes every `<button>` at least 44 × 44 px and
+  every input, select and textarea 44 px tall with 16 px text (no iOS zoom); desktop sizes don't change. A link that
+  looks like a button or tab needs `touch:min-h-11` itself (`x-button` and `x-nav-link` have it). Grow a small hit
+  area with padding, not a bigger icon.
+- **Accessibility** (1361): every layout starts with `<x-skip-link />` and has `<main id="main" tabindex="-1">`. The
+  page is `color-scheme: dark` (1329), so native scrollbars, date pickers and selects are dark. With reduced motion,
+  transitions and animations are off (spinners and the toast timer keep running); scroll from JavaScript with
+  `behavior: window.scrollBehavior()` (or `scrollBehavior()` from `resources/js/motion.js`), never `'smooth'`.
 - **Errors and loading:** `resources/views/errors/` has the custom 403, 404, 419, 429, 500 and 503 pages, built with
   `<x-error-page>`. A 403/404 from a service (`ServiceRequestException`) shows the service's message. 500 uses no
   navbar or Livewire, so it renders even when the layout fails. You only see them with `APP_DEBUG=false`; with `true`
   Laravel shows its debug page. `<x-button>` with `wire:click` (or `wire:target`) shows a spinner and is disabled while
   that action runs, so give a submit button `wire:target="<form method>"`; a plain `<button wire:click>` needs
   `wire:loading.attr="disabled" wire:target="…"`. A live search input gets `<x-search-spinner target="q" />` in a
-  `relative` wrapper. Every list shows its data, `<x-empty-state>` (a dropdown or a small block: one short line) or
-  `<x-service-unavailable>`, never nothing.
+  `relative` wrapper.
+- **Section states** (`docs/design/mockups/README.md`): a section with nothing to show depends on what the user can do
+  about it.
+  - **Hide** an empty section the user can't act on: trailer, cast, in lists, similar movies.
+  - **Show a short empty state with an action** (`<x-empty-state>` with a button) for main features the user can start:
+    watchlist, feed, recommendations, first movie night.
+  - **Always show the one-line notice** (`<x-service-unavailable>`) when the section's service is down, in that
+    section only.
+  - **While loading**, a placeholder the same size as the content (no shimmer with reduced motion).
 - Blade directives such as `@js()` are not compiled inside a component tag's attributes (`<x-button wire:click="…">`):
   the browser gets the raw text. Pass a string to JavaScript there with `{{ \Illuminate\Support\Js::from($value) }}`.
 - **Colors** (Cinema dark, task 1342): only the theme tokens in `resources/css/app.css`, never raw greys
@@ -119,13 +124,15 @@ resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js
   | `cerulean` | blue fills (selected chip, active tab, checkbox) with `text-white`; never small text on the background |
   | `cerulean-light` | links, focus and small blue text (`text-cerulean-light`) |
   | `neon-rose` | the **one** main button per screen (`<x-button>`, the default `primary`) with `text-jet`, errors |
+  | `success` | success toast edge and icon |
 
   Every other button on the screen is `variant="secondary"` (blue) or `ghost`. Titles (`h1`–`h3`) use the display
   font Saira Semi Condensed automatically (`font-display`); everything else stays Instrument Sans.
 - Full-page Livewire components use `layouts/app.blade.php` automatically (`config/livewire.php`); set the tab title
   with `#[Title('…')]`. Flash messages: `session()->flash('success' | 'error' | 'info', '…')`, shown by `x-flash` in the
-  layout as a toast at the top right that disappears by itself (3 seconds, errors 5; hovering keeps it open). They show
-  on the next page load, so flash before a redirect.
+  layout as a toast at the top right (1363). Success and info close by themselves after 4 seconds, with a thin bar
+  showing the time left (hover or focus pauses it); an error stays until closed. They show on the next page load, so
+  flash before a redirect. `/dev/components?toast=success|info|error` shows each one.
 - **Dates:** services send UTC. Show them with `<x-date :value="$movieNight['scheduled_at']" />` (optional `format`),
   which uses `APP_DISPLAY_TIMEZONE` (Asia/Beirut). Convert a date typed in a form back with
   `App\Services\DisplayTime::toService($input)` before sending it to a service. Never format service dates by hand.
@@ -147,8 +154,36 @@ resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js
   Used for a movie's release (movie page) and a finalized movie night.
 - **Changing a movie night** (finalize, cancel): the page flashes the result and redirects to itself, also on an
   error, so the next request tries Social again even when it just answered `503` (Catalog down during finalize).
+- **Movie cards** (1339): always `<x-movie-card>`, never a card of your own. Its bookmark needs the page's watchlist
+  state: `use LoadsWatchlistState` (with `WithServiceFallback`) and pass `'watchlist' => $this->watchlistFor($movies)`
+  to the view, then `:watchlist="$watchlist"` to every card: one Engagement call for the whole page. Add
+  `:bookmark-key="'…-'"` when one component can show the same movie twice, and `:bookmark="false"` only where the
+  page already has its own watchlist action.
+- **Form errors** (1362): after a failed submit, `resources/js/focus-first-error.js` moves keyboard focus to the
+  form's first `[aria-invalid="true"]` field, on every Livewire form, with nothing to add. So every field with an
+  error needs `aria-invalid="true"` and `aria-describedby="<field>-error"` on the control, and that `id` on its
+  message: `<x-input>` does both; a textarea, select or checkbox you write yourself must do it too (for a group of
+  checkboxes, put them on the first box). Errors shown while typing (`wire:model.live`) never move focus.
 - **TMDB images:** build poster, backdrop and profile URLs with `App\Services\TmdbImage::url($path, 'w342')` (size
   from TMDB: `w185`, `w342`, `w780`, `original`…). Never build `image.tmdb.org` URLs by hand.
+
+## Admin pages
+
+All in `App\Livewire\Admin`, inside `<x-admin.layout>` (how to add one: "Admin pages" in Rules).
+
+- **Dashboard** (`/admin`, 1269): the `GET /api/stats` of Identity, Engagement and Social, plus Catalog's
+  `genre-counts` with Engagement's `movie_counts`. Each block has its own `fromService` section, so a stopped service
+  only empties its own cards, charts and tables. Charts: `@include('livewire.admin.partials.chart', [...])` with
+  `{type: line|bar|doughnut, labels, values}`; the view calls `window.mountAdminChart($el)` from `x-init`, which loads
+  Chart.js only on that page.
+- **Movies** (`/admin/movies`): Catalog's admin endpoints; edit and delete in `x-modal`s; every change flashes and
+  redirects to the same search and page.
+- **Reviews** (`/admin/reviews`): Engagement's admin endpoints; hide, unhide and delete through one `x-modal`
+  confirmation (`confirm($action, $id)` then `apply`).
+- **Users** (`/admin/users`): block, unblock and delete through Identity only, whose events do the rest in the other
+  services; one `x-modal` confirmation (`confirm($action, $id, $name)` then `apply`); the admin's own row has no buttons.
+
+Reviews and Users go back to the last page that still has rows when an action empties the current one.
 
 ## Rate limits
 

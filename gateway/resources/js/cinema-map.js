@@ -1,17 +1,20 @@
 import 'leaflet/dist/leaflet.css';
+import '../css/cinema-map.css';
 import L from 'leaflet';
 import iconUrl from 'leaflet/dist/images/marker-icon.png';
 import iconRetinaUrl from 'leaflet/dist/images/marker-icon-2x.png';
 import shadowUrl from 'leaflet/dist/images/marker-shadow.png';
 import * as nominatim from './nominatim';
 import * as overpass from './overpass';
+import { scrollBehavior } from './motion';
 
 // Leaflet guesses its marker images' path from its CSS, which breaks once Vite renames them: give the bundled URLs.
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({ iconUrl, iconRetinaUrl, shadowUrl });
 
-const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+// CARTO's free dark tiles (task 1341), with the attribution they require.
+const TILES = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
 const FALLBACK_ZOOM = 13;
 const USER_ZOOM = 14;
 const CINEMA_ZOOM = 16;
@@ -55,7 +58,7 @@ export function mountCinemaMap(root) {
     const accent = theme.getPropertyValue('--color-neon-rose').trim();
 
     const map = L.map(root.querySelector('[data-map]')).setView(fallback, FALLBACK_ZOOM);
-    L.tileLayer(TILES, { maxZoom: 19, attribution: ATTRIBUTION }).addTo(map);
+    L.tileLayer(TILES, { maxZoom: 19, subdomains: 'abcd', attribution: ATTRIBUTION }).addTo(map);
 
     const cinemaLayer = L.layerGroup().addTo(map);
     let here = null; // marker of the point cinemas are searched around
@@ -63,19 +66,57 @@ export function mountCinemaMap(root) {
     let search = null; // running Overpass search
     let placeLookup = null; // running Nominatim search
     let choice = 0;
+    let shown = []; // [{ marker, item }] of the cinemas on the map, numbered from 1
+    let selected = null;
+
+    // Selecting a cinema, from its pin or its row: the pin turns pink and larger with its card open, the row gets
+    // the pink edge and the Directions link. The map follows a choice made in the list, the list one made on the map.
+    const select = (index, from) => {
+        if (selected !== null && shown[selected]) {
+            shown[selected].marker.setIcon(pinIcon(selected + 1, false));
+            shown[selected].item.classList.remove('is-selected');
+            shown[selected].item.querySelector('[data-directions]').hidden = true;
+            shown[selected].item.querySelector('button').setAttribute('aria-current', 'false');
+        }
+
+        selected = index;
+        const { cinema, marker, item } = shown[index];
+        marker.setIcon(pinIcon(index + 1, true));
+        item.classList.add('is-selected');
+        item.querySelector('[data-directions]').hidden = false;
+        item.querySelector('button').setAttribute('aria-current', 'true');
+
+        if (from === 'list') {
+            map.setView(cinema.position, Math.max(map.getZoom(), CINEMA_ZOOM));
+            map.getContainer().scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } else {
+            item.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        marker.openPopup();
+    };
 
     const showCinemas = (cinemas) => {
         cinemaStatus.textContent = cinemas.length ? MESSAGES.found(cinemas.length, km) : MESSAGES.none(km);
+        shown = [];
+        selected = null;
 
-        for (const cinema of cinemas) {
-            const marker = L.marker(cinema.position, { title: cinema.name }).bindPopup(popup(cinema)).addTo(cinemaLayer);
+        cinemas.forEach((cinema, index) => {
+            const marker = L.marker(cinema.position, { title: cinema.name, icon: pinIcon(index + 1, false), riseOnHover: true })
+                .bindPopup(popup(cinema), { offset: [0, -30], autoPanPadding: [24, 24] })
+                .addTo(cinemaLayer);
+            const item = listItem(cinema, index + 1, () => select(index, 'list'));
 
             list.append(listItem(cinema, () => {
                 map.setView(cinema.position, Math.max(map.getZoom(), CINEMA_ZOOM));
                 marker.openPopup();
-                map.getContainer().scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                map.getContainer().scrollIntoView({ behavior: scrollBehavior(), block: 'nearest' });
             }));
         }
+            marker.on('click', () => select(index, 'map'));
+            shown.push({ cinema, marker, item });
+            list.append(item);
+        });
 
         if (cinemas.length) {
             map.fitBounds(L.latLngBounds([center, ...cinemas.map((cinema) => cinema.position)]), { padding: [32, 32], maxZoom: USER_ZOOM });
@@ -268,20 +309,49 @@ function popup(cinema) {
     return el;
 }
 
-function listItem(cinema, onSelect) {
-    const button = element('button', 'w-full px-4 py-3 text-left transition hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none');
-    button.type = 'button';
+// The numbered pin (task 1341): blue, or pink and larger when its cinema is selected. Only the number goes in the HTML.
+function pinIcon(number, isSelected) {
+    const size = isSelected ? 40 : 30;
 
+    return L.divIcon({
+        className: `cinema-pin${isSelected ? ' is-selected' : ''}`,
+        html: `<span><b>${Number(number)}</b></span>`,
+        iconSize: [size + 6, size + 6],
+        iconAnchor: [(size + 6) / 2, size + 8],
+        popupAnchor: [0, 0],
+    });
+}
+
+// A row of the list: the same number as its pin; when selected, a pink edge and a Directions link.
+function listItem(cinema, number, onSelect) {
+    const button = element('button', 'flex w-full gap-3 px-4 py-3.5 text-left transition hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none');
+    button.type = 'button';
+    button.setAttribute('aria-current', 'false');
+
+    const badge = element('span', 'cinema-number mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-cerulean text-[13px] font-semibold text-white', String(number));
+    badge.setAttribute('aria-hidden', 'true');
+
+    const text = element('span', 'min-w-0 flex-1');
     const heading = element('span', 'flex items-baseline justify-between gap-3');
     heading.append(
-        element('span', 'font-medium text-fg', cinema.name),
-        element('span', 'shrink-0 text-xs text-muted', formatDistance(cinema.distance)),
+        element('span', 'font-semibold wrap-anywhere text-fg', cinema.name),
+        element('span', 'shrink-0 text-sm text-muted', formatDistance(cinema.distance)),
     );
-    button.append(heading, element('span', 'mt-0.5 block text-sm text-muted', cinema.address ?? 'No address listed'));
+    text.append(heading, element('span', 'mt-0.5 block text-sm text-muted', cinema.address ?? 'No address listed'));
+    button.append(badge, text);
     button.addEventListener('click', onSelect);
 
-    const item = element('li', '');
-    item.append(button);
+    const [lat, lng] = cinema.position;
+    const directions = element('a', 'ml-14 mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-cerulean-light hover:underline', 'Directions');
+    directions.href = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${lat},${lng}`)}`;
+    directions.target = '_blank';
+    directions.rel = 'noopener';
+    directions.dataset.directions = '';
+    directions.hidden = true;
+    directions.setAttribute('aria-label', `Directions to ${cinema.name} (opens Google Maps)`);
+
+    const item = element('li', 'cinema-row relative');
+    item.append(button, directions);
 
     return item;
 }

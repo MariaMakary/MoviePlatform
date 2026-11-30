@@ -56,7 +56,7 @@
 
             <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
                 @foreach ($movies as $movie)
-                    <x-movie-card wire:key="search-{{ $movie['id'] }}" :movie="$movie" :href="route('movies.show', $movie['id'])" />
+                    <x-movie-card wire:key="search-{{ $movie['id'] }}" :movie="$movie" :href="route('movies.show', $movie['id'])" :watchlist="$watchlist" />
                 @endforeach
             </div>
 

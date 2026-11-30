@@ -19,6 +19,18 @@
         "source": "github",
         "repo": "anthropics/claude-plugins-official"
       }
+    },
+    "ui-ux-pro-max-skill": {
+      "source": {
+        "source": "github",
+        "repo": "nextlevelbuilder/ui-ux-pro-max-skill"
+      }
+    },
+    "bencium-marketplace": {
+      "source": {
+        "source": "git",
+        "url": "https://github.com/bencium/bencium-claude-code-design-skill.git"
+      }
     }
   }
 }

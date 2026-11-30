@@ -36,7 +36,7 @@
                     <input id="{{ $modal }}-date" type="date" wire:model="date" max="{{ $today }}" required
                            @error('date') aria-invalid="true" aria-describedby="{{ $modal }}-date-error" @enderror
                            @class([
-                               'mt-1 block w-full rounded-lg border bg-surface-1 px-3 py-2 text-sm text-fg [color-scheme:dark] focus:ring-[1.5px] focus:ring-neon-rose/75 focus:outline-none',
+                               'mt-1 block w-full rounded-lg border bg-surface-1 px-3 py-2 text-sm text-fg focus:ring-[1.5px] focus:ring-neon-rose/75 focus:outline-none',
                                'border-line-strong' => ! $errors->has('date'),
                                'border-neon-rose' => $errors->has('date'),
                            ])>

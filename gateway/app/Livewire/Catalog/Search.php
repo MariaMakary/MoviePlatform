@@ -3,6 +3,7 @@
 namespace App\Livewire\Catalog;
 
 use App\Exceptions\ServiceRequestException;
+use App\Livewire\Concerns\LoadsWatchlistState;
 use App\Livewire\Concerns\WithServiceFallback;
 use App\Services\Clients\CatalogClient;
 use Illuminate\Contracts\View\View;
@@ -15,6 +16,7 @@ use Livewire\Component;
 #[Title('Search')]
 class Search extends Component
 {
+    use LoadsWatchlistState;
     use WithServiceFallback;
 
     public const SORTS = ['popularity' => 'Most popular', 'vote_average' => 'Best rated', 'release_date' => 'Newest'];
@@ -59,6 +61,7 @@ class Search extends Component
 
         return view('livewire.catalog.search', [
             'movies' => $result['data'] ?? [],
+            'watchlist' => $this->watchlistFor($result['data'] ?? []),
             'lastPage' => $result['meta']['last_page'] ?? 1,
             'total' => $result['meta']['total'] ?? 0,
             'genres' => $result === null ? [] : $this->genres($catalog),

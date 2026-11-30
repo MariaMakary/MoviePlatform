@@ -45,6 +45,32 @@
                                 <span class="font-medium text-cerulean-light">Out <x-date :value="$movie['release_date']" format="j M Y" /></span>
                             @else
                                 <span>{{ $movie['year'] }}</span>
+                <div class="min-w-0 flex-1 space-y-4">
+                    <div>
+                        <h1 class="text-3xl font-bold tracking-tight wrap-anywhere text-fg sm:text-5xl">{{ $movie['title'] }}</h1>
+                        <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+                            @if ($movie['release_date'])
+                                <span>
+                                    @if ($upcoming)
+                                        <span class="font-medium text-cerulean-light">Out <x-date :value="$movie['release_date']" format="j M Y" /></span>
+                                    @else
+                                        {{ $movie['year'] }}
+                                    @endif
+                                </span>
+                            @endif
+                            @if ($runtime)
+                                <span aria-hidden="true">·</span><span>{{ $runtime }}</span>
+                            @endif
+                            @if ((float) ($movie['vote_average'] ?? 0) > 0)
+                                <span aria-hidden="true">·</span>
+                                <span class="inline-flex items-center gap-1 font-semibold text-fg" aria-label="TMDB rating {{ number_format($movie['vote_average'], 1) }} out of 10">
+                                    <x-icons.star class="h-4 w-4 text-neon-rose" />
+                                    <span aria-hidden="true">{{ number_format($movie['vote_average'], 1) }}<span class="font-normal text-muted">/10</span></span>
+                                </span>
+                            @else
+                                {{-- No TMDB votes yet (1327): never ★ 0.0. --}}
+                                <span aria-hidden="true">·</span>
+                                <span class="rounded-md bg-surface-2 px-2 py-0.5 text-xs font-semibold text-cerulean-light" title="No TMDB votes yet">New</span>
                             @endif
                         @endif
                         @if ($runtime)
@@ -194,6 +220,20 @@
         @endif
 
         {{-- Each section loads and falls back on its own --}}
+        {{-- Trailer --}}
+        @if ($movie['trailer_key'])
+            <section aria-labelledby="trailer-title" class="space-y-4">
+                <h2 id="trailer-title" class="text-xl font-bold text-fg">Trailer</h2>
+                <div class="aspect-video w-full max-w-4xl overflow-hidden rounded-2xl bg-black ring-1 ring-line" wire:ignore>
+                    <iframe src="https://www.youtube-nocookie.com/embed/{{ rawurlencode($movie['trailer_key']) }}"
+                            title="Trailer of {{ $movie['title'] }}" class="h-full w-full" loading="lazy"
+                            allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                            referrerpolicy="strict-origin-when-cross-origin"></iframe>
+                </div>
+            </section>
+        @endif
+
+        {{-- Each section loads and falls back on its own; In lists is hidden when the movie is in no public list. --}}
         <livewire:engagement.movie-reviews :movie-id="$movie['id']" :key="'reviews-'.$movie['id']" />
         <livewire:catalog.similar-movies :movie-id="$movie['id']" :key="'similar-'.$movie['id']" lazy />
     @endif

@@ -12,7 +12,7 @@
         <x-movie-row label="Similar movies">
             @foreach ($movies as $similar)
                 <x-movie-row.item wire:key="similar-{{ $similar['id'] }}">
-                    <x-movie-card :movie="$similar" :href="route('movies.show', $similar['id'])" />
+                    <x-movie-card :movie="$similar" :href="route('movies.show', $similar['id'])" :watchlist="$watchlist" />
                 </x-movie-row.item>
             @endforeach
         </x-movie-row>

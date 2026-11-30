@@ -22,7 +22,7 @@
                 <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
                     @foreach ($items as $item)
                         <div wire:key="history-{{ $item['entry']['id'] }}" class="space-y-1">
-                            <x-movie-card :movie="$item['movie']" :href="route('movies.show', $item['movie']['id'])" />
+                            <x-movie-card :movie="$item['movie']" :href="route('movies.show', $item['movie']['id'])" :watchlist="$watchlist" :bookmark-key="$item['entry']['id'].'-'" />
                             <p class="px-0.5 text-xs text-muted">Watched <x-date :value="$item['entry']['watched_at']" format="j M Y" /></p>
                         </div>
                     @endforeach

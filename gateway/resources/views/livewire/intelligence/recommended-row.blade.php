@@ -16,7 +16,7 @@
                 <x-movie-row label="Recommended for you">
                     @foreach ($items as $item)
                         <x-movie-row.item wire:key="recommended-{{ $item['card']['id'] }}">
-                            <x-movie-card :movie="$item['card']" :href="route('movies.show', $item['card']['id'])" />
+                            <x-movie-card :movie="$item['card']" :href="route('movies.show', $item['card']['id'])" :watchlist="$watchlist" />
                             @if ($item['reason'])
                                 <p class="mt-1 line-clamp-2 px-0.5 text-xs text-cerulean-light">{{ $item['reason'] }}</p>
                             @endif

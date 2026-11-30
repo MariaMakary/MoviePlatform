@@ -22,6 +22,8 @@ class MovieSimilarTest extends TestCase
 
     private int $calls = 0;
 
+    private bool $noRecommendations = false;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -37,7 +39,15 @@ class MovieSimilarTest extends TestCase
                 return Http::response([], $this->status);
             }
 
-            $results = array_map(fn (int $i) => $this->tmdbMovie(900710000 + $i), range(1, 15));
+            // /recommendations answers 900710001…; /similar (the fallback) answers 900720001….
+            $recommendations = str_ends_with(parse_url($request->url(), PHP_URL_PATH), '/recommendations');
+
+            if ($recommendations && $this->noRecommendations) {
+                return Http::response(['page' => 1, 'total_pages' => 1, 'total_results' => 0, 'results' => []]);
+            }
+
+            $first = $recommendations ? 900710000 : 900720000;
+            $results = array_map(fn (int $i) => $this->tmdbMovie($first + $i), range(1, 15));
             array_unshift($results, $this->tmdbMovie(self::TMDB_ID));
 
             return Http::response(['page' => 1, 'total_pages' => 1, 'total_results' => count($results), 'results' => $results]);
@@ -80,7 +90,22 @@ class MovieSimilarTest extends TestCase
         $this->assertNotContains($movie->id, array_column($data, 'id'));
         $this->assertSame(['Test Similar Genre'], $data[0]['genres']);
         $this->assertSame(['id', 'title', 'poster_url', 'year', 'release_date', 'vote_average', 'genres'], array_keys($data[0]));
+        Http::assertSent(fn (Request $request) => str_contains($request->url(), '/movie/'.self::TMDB_ID.'/recommendations'));
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '/similar'));
+    }
+
+    public function test_no_recommendations_falls_back_to_tmdb_similar_movies(): void
+    {
+        $this->noRecommendations = true;
+        $movie = $this->movie();
+
+        $this->get("/api/movies/{$movie->id}/similar")->seeStatusCode(200);
+
+        $this->assertSame('Similar movie 900720001', $this->data()[0]['title']);
         Http::assertSent(fn (Request $request) => str_contains($request->url(), '/movie/'.self::TMDB_ID.'/similar'));
+
+        $this->get("/api/movies/{$movie->id}/similar");
+        $this->assertSame(2, $this->calls, 'both answers are cached together under tmdb:similar:<tmdb_id>');
     }
 
     public function test_new_movies_are_created_once_and_reused(): void

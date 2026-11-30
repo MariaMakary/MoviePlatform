@@ -96,6 +96,11 @@ class MovieService
         return $this->fromTmdbList($this->tmdb->popular($page), $page);
     }
 
+    /**
+     * TMDB's upcoming movies still to come. The list's date is TMDB's release date in TMDB_REGION, but a card shows the
+     * date saved on the movie (its first release anywhere), which can be earlier: both must be in the future, so
+     * Upcoming never shows a past date (task 1334). Past movies are not imported.
+     */
     public function upcoming(int $page): array
     {
         $list = $this->tmdb->upcoming($page);
@@ -106,7 +111,12 @@ class MovieService
             fn (array $result) => ($result['movie']['release_date'] ?? null) !== null && $result['movie']['release_date'] > $today,
         ));
 
-        return $this->fromTmdbList($list, $page);
+        $upcoming = $this->fromTmdbList($list, $page);
+        $upcoming['movies'] = $upcoming['movies']
+            ->filter(fn (Movie $movie) => $movie->release_date !== null && $movie->release_date->toDateString() > $today)
+            ->values();
+
+        return $upcoming;
     }
 
     /**
@@ -192,7 +202,8 @@ class MovieService
 
     /**
      * The local movies for TMDB list results (`['movie' => […], 'genre_tmdb_ids' => […]]`), in the same order.
-     * A movie seen for the first time is created from the list data, without an extra TMDB call.
+     * A movie seen for the first time is created from the list data, without an extra TMDB call. A movie already saved
+     * takes the list's current rating, so cards never show the rating from its first import (unless an admin edited it).
      */
     public function ensureLocal(array $results): Collection
     {
@@ -204,12 +215,24 @@ class MovieService
 
             if (! $movies->has($tmdbId)) {
                 $movies->put($tmdbId, $this->createFromList($result));
+            } else {
+                $this->refreshRating($movies->get($tmdbId), $result['movie']['vote_average'] ?? null);
             }
         }
 
         return (new EloquentCollection(
             collect($tmdbIds)->unique()->map(fn (int $tmdbId) => $movies->get($tmdbId))->values()->all()
         ))->load('genres');
+    }
+
+    /** No rating in the list (null) leaves the saved one; an unchanged rating writes nothing. */
+    private function refreshRating(Movie $movie, ?float $voteAverage): void
+    {
+        if ($movie->is_edited || $voteAverage === null || (float) $movie->vote_average === $voteAverage) {
+            return;
+        }
+
+        $movie->update(['vote_average' => $voteAverage]);
     }
 
     private function createFromList(array $result): Movie

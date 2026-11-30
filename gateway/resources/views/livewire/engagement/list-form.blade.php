@@ -26,14 +26,15 @@
             </div>
 
             <label class="flex cursor-pointer items-start gap-3">
-                <input type="checkbox" wire:model="isPublic" class="mt-0.5 h-4 w-4 rounded border-line-strong bg-surface-1 text-cerulean focus:ring-cerulean">
+                <input type="checkbox" wire:model="isPublic" class="mt-0.5 h-4 w-4 rounded border-line-strong bg-surface-1 text-cerulean focus:ring-cerulean"
+                       @error('is_public') aria-invalid="true" aria-describedby="is_public-error" @enderror>
                 <span>
                     <span class="block text-sm font-medium text-fg">Public</span>
                     <span class="block text-sm text-muted">Anyone can see a public list. A private list is only for you.</span>
                 </span>
             </label>
             @error('is_public')
-                <p class="text-sm text-neon-rose">{{ $message }}</p>
+                <p id="is_public-error" class="text-sm text-neon-rose">{{ $message }}</p>
             @enderror
 
             <div class="flex justify-end gap-2">

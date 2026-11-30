@@ -15,9 +15,11 @@
     @livewireStyles
 </head>
 <body class="flex min-h-full flex-col bg-jet font-sans text-fg antialiased">
+    <x-skip-link />
+
     @include('layouts.partials.navigation')
 
-    <main class="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+    <main id="main" tabindex="-1" class="mx-auto w-full max-w-7xl flex-1 px-4 py-6 focus:outline-none sm:px-6 lg:px-8">
         <x-flash />
 
         {{ $slot ?? '' }}
