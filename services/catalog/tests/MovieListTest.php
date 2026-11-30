@@ -155,6 +155,24 @@ class MovieListTest extends TestCase
         $this->assertSame(0, Movie::whereIn('tmdb_id', [900600002, 900600003, 900600004])->count(), 'Past movies must not be created.');
     }
 
+    public function test_upcoming_hides_a_movie_whose_saved_date_is_already_past(): void
+    {
+        // TMDB's US date is still to come, but the movie (released earlier elsewhere) is saved with a past date,
+        // which is what its card shows: it must not appear in Upcoming (task 1334).
+        $later = Carbon::today('UTC')->addWeek()->toDateString();
+        $released = Movie::factory()->create(['tmdb_id' => 900600020, 'release_date' => Carbon::yesterday('UTC')->toDateString()]);
+        $coming = Movie::factory()->create(['tmdb_id' => 900600021, 'release_date' => $later]);
+        $this->upcoming = [
+            $this->tmdbMovie(900600020, ['release_date' => $later]),
+            $this->tmdbMovie(900600021, ['release_date' => $later]),
+        ];
+
+        $this->get('/api/movies/upcoming')->seeStatusCode(200);
+
+        $this->assertSame([$coming->id], array_column($this->body()['data'], 'id'));
+        $this->assertNotContains($released->id, array_column($this->body()['data'], 'id'));
+    }
+
     public function test_upcoming_page_2(): void
     {
         $this->upcoming = [$this->tmdbMovie(900600010, ['release_date' => Carbon::today('UTC')->addMonth()->toDateString()])];
