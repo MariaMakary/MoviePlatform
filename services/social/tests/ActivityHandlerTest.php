@@ -67,9 +67,15 @@ class ActivityHandlerTest extends TestCase
         return $this->deliver('RatingAdded', ['rating_id' => self::RATING, 'user_id' => self::USER, 'movie_id' => self::MOVIE, 'score' => $score], $at);
     }
 
+    /** Only this test's user: the database can already hold other activities (tests run on the real local database). */
+    private function mine()
+    {
+        return Activity::where('user_id', self::USER);
+    }
+
     private function activities(): array
     {
-        return Activity::where('user_id', self::USER)->orderBy('created_at')->get()
+        return $this->mine()->orderBy('created_at')->get()
             ->map(fn (Activity $a) => [$a->type->value, $a->subject_id, $a->movie_id, $a->data, $a->created_at->toIso8601ZuluString()])->all();
     }
 
@@ -126,7 +132,7 @@ class ActivityHandlerTest extends TestCase
         $long = str_repeat('Loved it. ', 50);
         $this->deliver('ReviewCreated', ['review_id' => self::REVIEW, 'user_id' => self::USER, 'movie_id' => self::MOVIE, 'body' => $long], '2026-11-16T09:00:00Z');
 
-        $excerpt = Activity::sole()->data['excerpt'];
+        $excerpt = $this->mine()->sole()->data['excerpt'];
         $this->assertLessThanOrEqual(283, mb_strlen($excerpt), 'Cut to 280 characters plus "...".');
         $this->assertStringStartsWith('Loved it.', $excerpt);
 
@@ -139,7 +145,7 @@ class ActivityHandlerTest extends TestCase
     {
         $this->deliver('ReviewUpdated', ['review_id' => self::REVIEW, 'user_id' => self::USER, 'movie_id' => self::MOVIE, 'body' => 'Written before the feed existed.']);
 
-        $this->assertSame('review', Activity::sole()->type->value);
+        $this->assertSame('review', $this->mine()->sole()->type->value);
     }
 
     public function test_every_watch_adds_an_entry(): void
@@ -171,7 +177,7 @@ class ActivityHandlerTest extends TestCase
         $this->deliver('ReviewCreated', $data, id: $id);
         $this->deliver('ReviewCreated', $data, id: $id);
 
-        $this->assertSame(1, Activity::count());
+        $this->assertSame(1, $this->mine()->count());
         $this->assertSame(['ack', 'ack'], $this->answers);
     }
 
@@ -182,6 +188,6 @@ class ActivityHandlerTest extends TestCase
 
         $this->deliver('MovieDeleted', ['movie_id' => self::MOVIE]);
 
-        $this->assertSame([ActivityType::List], Activity::pluck('type')->all());
+        $this->assertSame([ActivityType::List], $this->mine()->pluck('type')->all());
     }
 }

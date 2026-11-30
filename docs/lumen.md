@@ -216,7 +216,11 @@ $this->json('POST', '/api/reviews', ['movie_id' => $movieId, 'body' => 'Great'],
     ->seeJson(['body' => 'Great']);
 ```
 
-Tests use the service's real PostgreSQL database, never SQLite. Use the `DatabaseTransactions` trait in tests that write to the database, so nothing stays behind. For tokens, see how
+Tests use the service's real PostgreSQL database, never SQLite. Use the `DatabaseTransactions` trait in tests that write to the database, so nothing stays behind.
+That database usually already has rows (demo data, your own use of the app), while CI starts empty, so a test must
+pass on both: count or read only the test's own rows (`Activity::where('user_id', self::USER)->count()`, never
+`Activity::count()` or `::sole()` on a whole table). For an endpoint that lists a whole table (all rooms, stats), empty
+that table first inside the test's transaction (`DB::table('rooms')->delete()`), which is rolled back afterwards. For tokens, see how
 `services/identity/tests/JwtMiddlewareTest.php` signs one with the test keys in `tests/Fixtures/jwt`.
 
 ## 8. Shared code
