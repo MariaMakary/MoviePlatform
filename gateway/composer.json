@@ -48,7 +48,7 @@
             "Composer\\Config::disableProcessTimeout",
             "@composer install --no-interaction",
             "npm install --no-save",
-            "npx concurrently -c \"#93c5fd,#fdba74,#c4b5fd\" \"php artisan serve --port=8000\" \"npm run dev\" \"php artisan reverb:start\" --names=server,vite,reverb --kill-others"
+            "npx concurrently@9 --restart-tries -1 --restart-after 5000 -c \"#93c5fd,#fdba74,#c4b5fd\" -n server,vite,reverb \"php artisan serve --port=8000\" \"npm run dev\" \"php artisan reverb:start\""
         ],
         "test": [
             "@php artisan config:clear --ansi",

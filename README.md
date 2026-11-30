@@ -143,9 +143,18 @@ another id (`catalog:sync-popular`, `catalog:sync-genres`). Then run it with `-F
 ## Every day
 
 ```powershell
-docker compose up -d                       # infrastructure
-cd services/identity; composer run dev     # in its own terminal, for each app you need (Gateway: in gateway/)
+.\dev.ps1                                  # the containers, then all 7 apps in this terminal
+.\dev.ps1 -Only gateway,identity,catalog   # only these apps and the containers they need
 ```
+
+`dev.ps1` (task 1349) runs `docker compose up -d --wait` for the containers the chosen apps need (each service: its
+database, Redis and RabbitMQ; the Gateway: Redis) and waits until they are healthy. Then it runs `composer run dev` of
+every chosen app in this one terminal, each line prefixed with the app's name in its own colour. **One `Ctrl+C` stops
+every app**; the containers keep running (`docker compose stop` stops them). If Docker can't start a container, the
+script stops there: usually Docker Desktop is not running, or another project uses the same ports. An app that fails
+(say, its migration) shows its error while the others keep running.
+
+You can still start one app by hand: `docker compose up -d`, then `composer run dev` in its folder.
 
 `composer run dev` does everything a pull may need, then starts the app (like `dotnet run`):
 
@@ -158,7 +167,8 @@ cd services/identity; composer run dev     # in its own terminal, for each app y
    the worker restarts every 5 seconds until it is back, and the server keeps running. Identity starts its `mail`
    worker (`queue:work`), which sends the emails in the background (add `QUEUE_CONNECTION=database` to an older
    `services/identity/.env`). The Gateway starts
-   `php artisan serve --port=8000` and `npm run dev` (CSS/JS with hot reload).
+   `php artisan serve --port=8000`, `npm run dev` (CSS/JS with hot reload) and `php artisan reverb:start`; like the
+   services' workers, a process that crashes (Reverb, say) restarts after 5 seconds and the others keep running.
 
 Stop with `Ctrl+C`. Check a service with `http://localhost:8001/api/health`: `200` when its database and RabbitMQ are
 reachable, `503` with the failing part set to `"fail"` otherwise.
@@ -167,7 +177,8 @@ reachable, `503` with the failing part set to `"fail"` otherwise.
 that app's folder, and commit the changed `composer.lock` / `package-lock.json` with your change. Everyone else gets it
 with their next `composer run dev`.
 
-You don't need every database: `docker compose up -d identity-db redis rabbitmq` starts only what Identity needs.
+You don't need every database: `.\dev.ps1 -Only identity` (or `docker compose up -d identity-db redis rabbitmq`)
+starts only what Identity needs.
 
 ## Useful commands
 
