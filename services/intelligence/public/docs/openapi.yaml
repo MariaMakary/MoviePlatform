@@ -2,11 +2,33 @@ openapi: 3.0.3
 info:
   title: Intelligence API
   version: 1.0.0
-  description: Recommendations, sentiment, weather and calendar. The contract is docs/api/intelligence.md; this file matches it.
+  description: |
+    Recommendations, review sentiment, weather suggestions and calendar exports. The contract is
+    docs/api/intelligence.md; this file matches it (task 1355).
+
+    **Try it out:** log in with POST /api/login on Identity's page (http://127.0.0.1:8001/docs/), copy `data.token`,
+    then press **Authorize** here and paste it. Calendar and weather are guest routes and work without a token;
+    POST /api/sentiment/analyze needs an admin token.
+
+    Every route has the common limit of 60 requests per minute per user (429 with Retry-After).
 servers:
   - url: http://127.0.0.1:8005
 tags:
   - name: Health
+  - name: Calendar
+    description: |
+      "Add to calendar" exports of one event (a movie release, a movie night). Nothing is stored: both endpoints build
+      the export from the same fields.
+  - name: Recommendations
+    description: |
+      Built from the user's taste profile, which Intelligence keeps up to date from RatingAdded, MovieWatched and
+      UserGenresUpdated. Score = (genre match × 3 + people match × 2 + similar 2 + vote_average × 0.5) ÷ 12, so 0–1.
+      The best 20 are stored and recomputed in the background after each of those events.
+  - name: Sentiment
+    description: |
+      Every review is analyzed in the background (ReviewCreated and ReviewUpdated) with Azure AI Language, the team's
+      free resource (5,000 texts a month), and ReviewAnalyzed is published. This endpoint is for manual testing only.
+  - name: Suggestions
 paths:
   /api/health:
     get:
@@ -20,12 +42,282 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Health'
+              example: {status: ok, service: intelligence, database: ok, rabbitmq: ok}
         '503':
           description: The database or RabbitMQ is failing
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Health'
+              example: {status: degraded, service: intelligence, database: ok, rabbitmq: fail}
+
+  # Calendar
+
+  /api/calendar/ics:
+    post:
+      tags: [Calendar]
+      summary: The event as an RFC 5545 .ics file
+      description: |
+        **The one non-JSON response of the platform**; validation errors are still JSON. Lines end with CRLF and are
+        folded at 75 octets. `\`, `;`, `,` and newlines in title, description and location are escaped. All-day events
+        use `DTSTART;VALUE=DATE` and an exclusive `DTEND;VALUE=DATE` (the day after the last day). `UID` is new on every
+        call, so importing the same event twice creates two events.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CalendarEvent'
+            example: {title: 'Movie night: Dune, Part Two', description: "Bring snacks; seats A1, A2\nSee you there!", start: '2026-11-07T18:00:00Z', location: 'Cinema City, Beirut', url: 'https://example.com/movies/1'}
+      responses:
+        '200':
+          description: The .ics file, as an attachment named after the title (`Content-Disposition`)
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+              example: attachment; filename="movie-night-dune-part-two.ics"
+          content:
+            text/calendar:
+              schema:
+                type: string
+              example: |
+                BEGIN:VCALENDAR
+                VERSION:2.0
+                PRODID:-//MoviePlatform//Intelligence//EN
+                CALSCALE:GREGORIAN
+                METHOD:PUBLISH
+                BEGIN:VEVENT
+                UID:2b0e674b-0619-473e-8885-330a5c91864a@movieplatform
+                DTSTAMP:20261030T183405Z
+                DTSTART:20261107T180000Z
+                DTEND:20261107T200000Z
+                SUMMARY:Movie night: Dune\, Part Two
+                DESCRIPTION:Bring snacks\; seats A1\, A2\nSee you there!
+                LOCATION:Cinema City\, Beirut
+                URL:https://example.com/movies/1
+                END:VEVENT
+                END:VCALENDAR
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/calendar/google-link:
+    get:
+      tags: [Calendar]
+      summary: A Google Calendar "add event" URL that opens a pre-filled event
+      description: The same fields as POST /api/calendar/ics, as query parameters. `url` is appended to the description, since Google has no field for it.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Title'
+        - $ref: '#/components/parameters/Description'
+        - $ref: '#/components/parameters/Start'
+        - $ref: '#/components/parameters/End'
+        - $ref: '#/components/parameters/AllDay'
+        - $ref: '#/components/parameters/Location'
+        - $ref: '#/components/parameters/Url'
+      responses:
+        '200':
+          description: The link
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      url:
+                        type: string
+                        format: uri
+              example:
+                data: {url: 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=Release%3A%20Avatar%203&dates=20261219%2F20261220'}
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  # Recommendations
+
+  /api/recommendations/{userId}:
+    get:
+      tags: [Recommendations]
+      summary: A user's stored recommendations, best first
+      description: |
+        Only reads the database and never calls Catalog, so it answers fast even when Catalog is down. An empty `data`
+        for a user without a taste profile yet; a new user's list fills in a few seconds after their first rating, watch
+        or favorite genre. `reason` is `Because you liked <title>`, `You like <genre>` or `Popular in your genres`. Get
+        the movie cards with Catalog GET /api/movies?ids=.
+        For the user themselves, or an admin (any user). 403 for another user's recommendations; 404 when `userId` is
+        not a UUID.
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          description: Identity users.id
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: At most 20, best first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    maxItems: 20
+                    items:
+                      $ref: '#/components/schemas/Recommendation'
+              example:
+                data:
+                  - {movie_id: 0193a7c1-3333-7aaa-8bbb-000000000101, score: 0.8542, reason: Because you liked Inception}
+                  - {movie_id: 0193a7c1-3333-7aaa-8bbb-000000000102, score: 0.6125, reason: You like Science Fiction}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # Sentiment
+
+  /api/sentiment/analyze:
+    post:
+      tags: [Sentiment]
+      summary: Analyzes a text without storing anything (admin only)
+      description: Admin only, so nobody else can spend the team's free Azure texts. Texts over 1000 characters are cut before analysis.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text:
+                  type: string
+                  maxLength: 5000
+                  description: Not only spaces
+            example: {text: What a wonderful film.}
+      responses:
+        '200':
+          description: The sentiment
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      label:
+                        type: string
+                        enum: [positive, neutral, negative]
+                      score:
+                        type: number
+                        minimum: 0
+                        maximum: 1
+                        description: Azure's confidence in the label
+              example:
+                data: {label: positive, score: 0.97}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          description: Azure AI Language failed (timeout, bad key, free limit used up, refused text), or its key or endpoint is not set up
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: {message: Azure AI Language is unavailable.}
+
+  # Suggestions
+
+  /api/suggestions/weather:
+    get:
+      tags: [Suggestions]
+      summary: Movies that fit the weather at a place
+      description: |
+        For the homepage's weather row. Intelligence gets the current weather (Open-Meteo) and the city (OpenStreetMap
+        Nominatim), both cached in Redis per ~1 km, sorts the weather into a condition and asks Catalog for the 10 most
+        popular local movies in that condition's genres:
+        clear (WMO 0–2) → Comedy, Adventure · clouds (3, 45, 48 and unknown codes) → Mystery, Thriller ·
+        rain (51–67, 80–82) → Drama, Romance · storm (95, 96, 99) → Horror · snow (71–77, 85, 86) → Family, Animation.
+        `city` is null when the place has no city, town or village, and also when the city lookup fails (the weather
+        and the movies still come back). 503 only when the weather API or Catalog fails.
+      security: []
+      parameters:
+        - name: lat
+          in: query
+          required: true
+          schema:
+            type: number
+            minimum: -90
+            maximum: 90
+          example: 33.89
+        - name: lon
+          in: query
+          required: true
+          schema:
+            type: number
+            minimum: -180
+            maximum: 180
+          example: 35.5
+      responses:
+        '200':
+          description: The weather, its genres and up to 10 movies
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      weather:
+                        type: object
+                        properties:
+                          condition:
+                            type: string
+                            enum: [clear, clouds, rain, storm, snow]
+                          phrase:
+                            type: string
+                          temp:
+                            type: number
+                            description: °C
+                          city:
+                            type: string
+                            nullable: true
+                      genres:
+                        type: array
+                        items:
+                          type: string
+                      movies:
+                        type: array
+                        maxItems: 10
+                        description: Catalog movie cards (docs/api/catalog.md); can be empty
+                        items:
+                          $ref: '#/components/schemas/MovieCard'
+              example:
+                data:
+                  weather: {condition: clear, phrase: Mainly clear, temp: 22.1, city: Beirut}
+                  genres: [Comedy, Adventure]
+                  movies:
+                    - {id: 0193a7c1-3333-7aaa-8bbb-000000000100, title: Project Hail Mary, poster_url: 'https://image.tmdb.org/t/p/w342/abc.jpg', year: 2026, release_date: '2026-03-20', vote_average: 7.9, genres: [Adventure, Science Fiction]}
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          description: The weather API or Catalog failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: {message: Weather is unavailable.}
+
 components:
   securitySchemes:
     bearerAuth:
@@ -36,6 +328,56 @@ components:
       type: apiKey
       in: header
       name: X-Service-Token
+  parameters:
+    Title:
+      name: title
+      in: query
+      required: true
+      schema:
+        type: string
+        maxLength: 255
+      example: 'Release: Avatar 3'
+    Description:
+      name: description
+      in: query
+      schema:
+        type: string
+        maxLength: 5000
+    Start:
+      name: start
+      in: query
+      required: true
+      description: Timed event, an ISO-8601 date-time (any offset is converted to UTC); all-day event, a date
+      schema:
+        type: string
+      example: '2026-12-19'
+    End:
+      name: end
+      in: query
+      description: '≥ start. Timed: defaults to start + 2 hours. All-day: the last day of the event (inclusive), defaults to start'
+      schema:
+        type: string
+    AllDay:
+      name: all_day
+      in: query
+      description: 1 or 0, default 0
+      schema:
+        type: integer
+        enum: [0, 1]
+      example: 1
+    Location:
+      name: location
+      in: query
+      schema:
+        type: string
+        maxLength: 255
+    Url:
+      name: url
+      in: query
+      description: An http or https URL without line breaks
+      schema:
+        type: string
+        maxLength: 2048
   schemas:
     Health:
       type: object
@@ -74,6 +416,69 @@ components:
           type: integer
         total:
           type: integer
+    CalendarEvent:
+      type: object
+      required: [title, start]
+      properties:
+        title:
+          type: string
+          maxLength: 255
+        description:
+          type: string
+          maxLength: 5000
+          description: May contain newlines
+        start:
+          type: string
+          description: Timed event, an ISO-8601 date-time (any offset is converted to UTC); all-day event, a date (2026-12-19)
+        end:
+          type: string
+          description: '≥ start. Timed: defaults to start + 2 hours. All-day: the last day of the event (inclusive), defaults to start'
+        all_day:
+          type: boolean
+          default: false
+        location:
+          type: string
+          maxLength: 255
+        url:
+          type: string
+          maxLength: 2048
+          description: An http or https URL without line breaks
+    Recommendation:
+      type: object
+      properties:
+        movie_id:
+          type: string
+          format: uuid
+        score:
+          type: number
+          minimum: 0
+          maximum: 1
+        reason:
+          type: string
+    MovieCard:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        poster_url:
+          type: string
+          nullable: true
+        year:
+          type: integer
+          nullable: true
+        release_date:
+          type: string
+          format: date
+          nullable: true
+        vote_average:
+          type: number
+        genres:
+          type: array
+          items:
+            type: string
   responses:
     Unauthenticated:
       description: Missing, invalid or expired token
@@ -81,23 +486,27 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+          example: {message: Unauthenticated.}
     Forbidden:
-      description: Authenticated but not allowed
+      description: Authenticated but not allowed (another user's recommendations, or not an admin)
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+          example: {message: This action is unauthorized.}
     NotFound:
       description: The resource does not exist
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+          example: {message: Not found.}
     ValidationFailed:
-      description: Validation failed or a business rule is broken
+      description: Validation failed
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+          example: {message: The given data was invalid., errors: {start: [The start field is required.]}}
 security:
   - bearerAuth: []
