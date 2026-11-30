@@ -239,6 +239,27 @@ their own (with a token).
 
 **Errors:** `422` `id` is not a UUID (`errors.user_id`)
 
+### GET /api/users/active
+
+The most active users of the last 7 days, for "Active this week" on the Gateway's People page (1343). Counts feed
+activities (ratings, reviews, watches, public lists) that their privacy shows to others; blocked users and the caller
+are left out. At most **8**, most active first; ties: smaller `user_id` first. Not paginated. The Gateway loads names
+and avatars with Identity's `GET /api/users?ids=`.
+
+**Who:** user
+
+**Response** `200`
+
+```json
+{
+  "data": [
+    {"user_id": "0193a7c0-2222-7aaa-8bbb-000000000002", "activities": 12}
+  ]
+}
+```
+
+**Errors:** `401` no or invalid token
+
 ## Movie nights
 
 A user hosts a movie night and invites others (1220). Only participants (the host and invited users, whatever their

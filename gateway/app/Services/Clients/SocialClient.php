@@ -106,6 +106,11 @@ class SocialClient extends BaseClient
         return $this->get('/api/feed', ['page' => $page, 'per_page' => $perPage]);
     }
 
+    public function activeUsers(): array
+    {
+        return $this->get('/api/users/active')['data'];
+    }
+
     /** One user's activity, same shape as feed(). Social hides what their privacy hides from others; the owner sees all. */
     public function userActivity(string $userId, int $page = 1, int $perPage = 20): array
     {

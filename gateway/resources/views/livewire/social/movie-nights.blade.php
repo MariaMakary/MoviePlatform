@@ -1,47 +1,64 @@
-<div class="mx-auto max-w-3xl space-y-6">
-    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <h1 class="text-2xl font-bold tracking-tight text-fg">My movie nights</h1>
-        <x-button :href="route('movie-nights.create')">
-            <x-icons.plus class="h-4 w-4" />
-            New movie night
+<div class="space-y-9">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+            <h1 class="text-[2.125rem] leading-none font-bold text-fg sm:text-[2.75rem]">Movie nights</h1>
+            <p class="mt-1.5 text-muted">Plan a night, invite friends and vote on what to watch.</p>
+        </div>
+        <x-button :href="route('movie-nights.create')" size="lg">
+            <x-icons.plus class="h-5 w-5" />
+            Plan a movie night
         </x-button>
     </div>
 
     @if ($this->isUnavailable('nights'))
         <x-service-unavailable :service="$unavailable['nights']" :retry="true" />
     @elseif ($invitations->isEmpty() && $upcoming->isEmpty() && $past->isEmpty())
-        <x-empty-state title="No movie nights yet" description="Plan one and invite your friends, or wait for an invitation.">
-            <x-button variant="secondary" :href="route('movie-nights.create')">Plan a movie night</x-button>
-        </x-empty-state>
+        <x-empty-state title="No movie nights yet" description="Plan one with the button above and invite your friends, or wait for an invitation." />
     @else
         @if ($answerError)
-            <p role="alert" class="rounded-lg border border-neon-rose/40 bg-neon-rose/10 px-3 py-2 text-sm text-pink-100">{{ $answerError }}</p>
+            <p role="alert" class="rounded-lg border border-neon-rose/40 bg-neon-rose/10 px-3 py-2 text-sm text-fg">{{ $answerError }}</p>
         @endif
 
+        @foreach (['details', 'movies', 'people'] as $section)
+            @if ($this->isUnavailable($section))
+                <x-service-unavailable :service="$unavailable[$section]" :retry="true" compact />
+                @break
+            @endif
+        @endforeach
+
         @if ($invitations->isNotEmpty())
-            <section aria-labelledby="invitations-title" class="space-y-3">
-                <h2 id="invitations-title" class="text-lg font-semibold text-fg">Invitations</h2>
+            <section aria-labelledby="invitations-title" class="space-y-3.5">
+                <h2 id="invitations-title" class="flex items-center gap-2.5 text-2xl font-bold text-fg">
+                    Invitations
+                    <span class="rounded-full bg-neon-rose px-2 font-sans text-[13px] font-semibold text-jet">{{ $invitations->count() }}</span>
+                </h2>
                 @foreach ($invitations as $night)
-                    @include('livewire.social.partials.invitation-row', ['night' => $night, 'host' => $hosts->get($night['host_id'])])
+                    @include('livewire.social.partials.invitation-row', ['night' => $night, 'detail' => $details->get($night['id']), 'host' => $people->get($night['host_id'])])
                 @endforeach
             </section>
         @endif
 
-        <section aria-labelledby="upcoming-title" class="space-y-3">
-            <h2 id="upcoming-title" class="text-lg font-semibold text-fg">Upcoming</h2>
-            @forelse ($upcoming as $night)
-                @include('livewire.social.partials.night-row', ['night' => $night, 'muted' => $night['status'] === \MoviePlatform\Common\MovieNights\MovieNightStatus::Cancelled->value])
-            @empty
-                <p class="rounded-2xl border border-dashed border-line-strong px-6 py-6 text-center text-sm text-muted">Nothing planned yet.</p>
-            @endforelse
+        <section aria-labelledby="upcoming-title" class="space-y-3.5">
+            <h2 id="upcoming-title" class="text-2xl font-bold text-fg">Upcoming</h2>
+            @if ($upcoming->isEmpty())
+                <p class="text-sm text-muted">Nothing planned yet.</p>
+            @else
+                <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    @foreach ($upcoming as $night)
+                        @include('livewire.social.partials.night-card', ['night' => $night])
+                    @endforeach
+                </ul>
+            @endif
         </section>
 
         @if ($past->isNotEmpty())
-            <section aria-labelledby="past-title" class="space-y-3">
-                <h2 id="past-title" class="text-lg font-semibold text-fg">Past</h2>
-                @foreach ($past as $night)
-                    @include('livewire.social.partials.night-row', ['night' => $night, 'muted' => true])
-                @endforeach
+            <section aria-labelledby="past-title" class="space-y-3.5">
+                <h2 id="past-title" class="text-2xl font-bold text-fg">Past</h2>
+                <ul class="divide-y divide-line rounded-2xl border border-line bg-surface-1">
+                    @foreach ($past as $night)
+                        @include('livewire.social.partials.past-row', ['night' => $night, 'detail' => $details->get($night['id'])])
+                    @endforeach
+                </ul>
             </section>
         @endif
 

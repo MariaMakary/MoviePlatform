@@ -18,6 +18,10 @@ class ActivityService
     /** How much of a review the feed shows. */
     public const EXCERPT_LENGTH = 280;
 
+    public const ACTIVE_DAYS = 7;
+
+    public const ACTIVE_LIMIT = 8;
+
     public function record(string $event, array $data, array $envelope): void
     {
         $at = Carbon::parse($envelope['occurred_at'] ?? 'now')->utc();
@@ -47,6 +51,24 @@ class ActivityService
         $query = $viewerId === $userId ? Activity::query() : Activity::allowedByPrivacy();
 
         return $query->authorNotBlocked()->where('activities.user_id', $userId)->newestFirst();
+    }
+
+    public function mostActive(string $exceptUserId): array
+    {
+        return Activity::allowedByPrivacy()
+            ->authorNotBlocked()
+            ->where('activities.created_at', '>=', Carbon::now()->subDays(self::ACTIVE_DAYS))
+            ->where('activities.user_id', '!=', $exceptUserId)
+            ->toBase()
+            ->select('activities.user_id')
+            ->selectRaw('count(*) as activities')
+            ->groupBy('activities.user_id')
+            ->orderByDesc('activities')
+            ->orderBy('activities.user_id')
+            ->limit(self::ACTIVE_LIMIT)
+            ->get()
+            ->map(fn (object $row) => ['user_id' => $row->user_id, 'activities' => (int) $row->activities])
+            ->all();
     }
 
     /** Feed entries about a movie that left Catalog go with it (MovieDeleted). */

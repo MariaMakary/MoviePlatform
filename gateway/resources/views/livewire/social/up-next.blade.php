@@ -46,11 +46,7 @@
 
                                 @if ($going->isNotEmpty())
                                     <div class="mt-3 flex items-center gap-2.5 text-sm text-muted">
-                                        <div class="flex -space-x-2.5">
-                                            @foreach ($going->take(4) as $id)
-                                                <x-avatar :name="$people[$id]['name'] ?? 'Someone'" :src="$people[$id]['avatar'] ?? null" size="sm" class="ring-surface-1" />
-                                            @endforeach
-                                        </div>
+                                        <x-avatar-stack :users="$going->map(fn ($id) => $people[$id] ?? null)" />
                                         {{ $going->count() }} going
                                     </div>
                                 @endif

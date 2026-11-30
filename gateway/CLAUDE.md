@@ -10,7 +10,7 @@ services. Sessions and cache are in Redis (`predis`).
 app/Livewire/<Module>/         Auth, Catalog, Engagement, Social, Intelligence, Notifications, Admin
 app/Services/Clients/          BaseClient + one client per service (IdentityClient, CatalogClient, …)
 app/Services/Aggregators/      combine several services for one page (e.g. MoviePageAggregator)
-resources/views/components/    shared: x-logo, x-nav-link, x-skip-link, x-date, x-date-block, x-flash, x-movie-card, x-movie-row (+ .item), x-rating-stars, x-avatar, x-button, x-input, x-modal, x-empty-state, x-service-unavailable, x-error-page, x-search-spinner, x-icons.star / bookmark / plus / weather
+resources/views/components/    shared: x-logo, x-nav-link, x-skip-link, x-date, x-date-block, x-flash, x-movie-card, x-movie-row (+ .item), x-rating-stars, x-avatar, x-avatar-stack, x-pill, x-button, x-input, x-modal, x-empty-state, x-service-unavailable, x-error-page, x-search-spinner, x-icons.star / bookmark / plus / weather
 resources/views/layouts/       app.blade.php (header, phone tab bar, flash area, footer) + partials/ (navigation, account-menu, footer)
 resources/views/livewire/<module>/
 resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js)
@@ -133,7 +133,8 @@ resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js
   | `cerulean` | blue fills (selected chip, active tab, checkbox) with `text-white`; never small text on the background |
   | `cerulean-light` | links, focus and small blue text (`text-cerulean-light`) |
   | `neon-rose` | the **one** main button per screen (`<x-button>`, the default `primary`) with `text-jet`, errors |
-  | `success` | success toast edge and icon |
+  | `success` | success toast edge and icon, "Voting open" and "Going" |
+  | `warn` | "No movies yet" and "Not answered" |
 
   Every other button on the screen is `variant="secondary"` (blue) or `ghost`. Titles (`h1`–`h3`) use the display
   font Saira Semi Condensed automatically (`font-display`); everything else stays Instrument Sans.
@@ -151,14 +152,28 @@ resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js
   `excludedUserIds()` to hide people already in (default: the logged-in user). Identity down shows a one-line notice in
   the picker and the rest of the form keeps working.
 - **Movie night statuses** are the shared enums `MoviePlatform\Common\MovieNights\MovieNightStatus` and
-  `ParticipantStatus` (`tryFrom()` on Social's strings); `livewire.social.partials.status-badges` shows both.
+  `ParticipantStatus` (`tryFrom()` on Social's strings). Show them with `<x-pill tone="live|final|wait|neutral">`:
+  Voting open (`live`, green dot), Movie chosen (`final`), No movies yet (`wait`), anything else `neutral`.
 - **Answering an invitation:** `use AnswersInvitations` and call `answer(nightId, 'accepted' | 'declined')` from the
   view. It calls Social's RSVP, puts Social's message in `$answerError` when it refuses (night no longer open…) or is
   down, and on success flashes a toast and redirects to `afterAnswerUrl()`, which the component defines. Used by "My
   movie nights" (pending invitations), the night page (change of mind while the night is open) and "Up next".
 - **Splitting movie nights:** `App\Services\MovieNightSchedule::split($nights, $userId)` sorts Social's list into
   `invitations` (open, pending, not yours), `upcoming` and `past` (newest first); `going($upcoming, $userId)` keeps the
-  nights you host or accepted and that aren't cancelled. Show a night's date with `<x-date-block :value="…" />`.
+  nights you host or accepted and that aren't cancelled. Show a night's date with `<x-date-block :value="…" />` and
+  the people going with `<x-avatar-stack :users="…" />` (Identity users, at most 4 shown).
+- **Movie nights pages** (1364): the list (`App\Livewire\Social\MovieNights`) shows invitations, upcoming nights as
+  cards and the last 10 past nights as rows. Social's list has no shortlist or participants, so it loads the detail
+  of each invitation, upcoming night and finalized past night (one Social call each), then the movies in one Catalog
+  bulk call, a Catalog detail call per chosen movie (its backdrop) and the people in one Identity bulk call; each part
+  falls back on its own, so a missing service only drops covers, names or counts. The night page has the shortlist
+  (`Shortlist`, live through `VotesUpdated`) and the side panel (Ready to finalize for the host, Who's coming, Invite
+  more); a finalized night shows "We're watching" with the pink Add to calendar
+  (`<livewire:intelligence.add-to-calendar :primary="true">`) and the final votes. Social gives vote counts only, so
+  the shortlist does not show who voted.
+- **People** (`/people`, `App\Livewire\Social\FindPeople`, 1343): before a 2-letter search it shows "Active this
+  week" from Social's `GET /api/users/active` with names from Identity, each with a blue Follow button
+  (`livewire:social.follow-button`: Follow is `secondary`, Following `ghost`).
 - **Home** (1338, `App\Livewire\Home`): the featured movie is the first Popular movie with a backdrop (up to 3
   Catalog detail calls, once per visit); "Up next" (`App\Livewire\Social\UpNext`, members only, lazy) shows the next
   night you're going to and the latest invitation, an empty state only to members who were never in a movie night,
