@@ -2,7 +2,7 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <title>{{ isset($title) ? $title.' · ' : '' }}{{ config('app.name') }}</title>
@@ -14,12 +14,12 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
 </head>
-<body class="flex min-h-full flex-col bg-jet font-sans text-fg antialiased">
+<body @class(['flex min-h-full flex-col bg-jet font-sans text-fg antialiased', 'max-md:pb-[calc(4.25rem+env(safe-area-inset-bottom))]' => ! ($hideTabBar ?? false)])>
     <x-skip-link />
 
     @include('layouts.partials.navigation')
 
-    <main id="main" tabindex="-1" class="mx-auto w-full max-w-7xl flex-1 px-4 py-6 focus:outline-none sm:px-6 lg:px-8">
+    <main id="main" tabindex="-1" @class(['flex-1 focus:outline-none', 'w-full pb-6' => $overlayHeader ?? false, 'page-container py-6' => ! ($overlayHeader ?? false)])>
         <x-flash />
 
         {{ $slot ?? '' }}

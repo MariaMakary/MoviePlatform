@@ -127,14 +127,16 @@
         </section>
 
         <section class="space-y-4">
-            <h2 class="text-lg font-semibold text-fg"><code>&lt;x-avatar name="…" :src="$url" size="xs|sm|md|lg|xl" /&gt;</code></h2>
+            <h2 class="text-lg font-semibold text-fg"><code>&lt;x-avatar name="…" :src="$url" size="xs|sm|md|lg|xl" brand /&gt;</code></h2>
             <div class="flex flex-wrap items-end gap-4">
                 <x-avatar name="Maria Makary" size="xs" />
                 <x-avatar name="Joy Alahel" size="sm" />
                 <x-avatar name="Joe" />
                 <x-avatar name="Tonio Jreige" size="lg" />
                 <x-avatar name="Movie Fan" size="xl" />
+                <x-avatar name="Maria Makary" size="md" brand />
             </div>
+            <p class="text-sm text-muted"><code>brand</code>: the logo gradient, for the logged-in user in the header and the account menu.</p>
         </section>
 
         <section class="space-y-4">
@@ -220,6 +222,11 @@
         <section class="space-y-4">
             <h2 class="text-lg font-semibold text-fg"><code>&lt;x-date :value="$utc" /&gt;</code> and <code>&lt;x-flash /&gt;</code></h2>
             <p class="text-sm text-muted">2026-11-03T18:20:00Z is shown as <x-date value="2026-11-03T18:20:00Z" class="font-semibold text-fg" />.</p>
+            <div class="flex gap-3">
+                <x-date-block value="2026-11-28T18:30:00Z" />
+                <x-date-block value="2026-12-06T19:00:00Z" :time="false" />
+            </div>
+            <p class="text-sm text-muted"><code>&lt;x-date-block :value="$utc" :time="false" /&gt;</code>: weekday, day and time (or month), for movie nights.</p>
             <p class="text-sm text-muted">Toasts: <a href="{{ request()->url() }}?toast=success" class="text-cerulean-light hover:underline">success</a>, <a href="{{ request()->url() }}?toast=info" class="text-cerulean-light hover:underline">info</a>, <a href="{{ request()->url() }}?toast=error" class="text-cerulean-light hover:underline">error</a>.</p>
         </section>
 

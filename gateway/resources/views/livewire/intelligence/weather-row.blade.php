@@ -1,4 +1,5 @@
-<section id="weather-row" aria-labelledby="weather-row-title" class="space-y-4"
+<section id="weather-row" aria-labelledby="weather-row-title"
+         @class(['space-y-4', 'hidden' => $lat !== null && ! $this->isUnavailable('weather') && ($suggestion['movies'] ?? []) === []])
          x-data="{
              ask() {
                  if (! navigator.geolocation) {
@@ -18,7 +19,7 @@
          @if ($lat === null) x-init="ask()" @endif>
     <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
-            <h2 id="weather-row-title" class="text-xl font-bold text-fg sm:text-2xl">Perfect for this weather</h2>
+            <h2 id="weather-row-title" class="text-2xl font-bold text-fg sm:text-3xl">Perfect for this weather</h2>
             <p class="text-sm text-muted">Movies picked for the weather outside.</p>
         </div>
 
@@ -50,9 +51,7 @@
         </div>
     @elseif ($this->isUnavailable('weather'))
         <x-service-unavailable :service="$unavailable['weather']" :retry="true" />
-    @elseif ($suggestion['movies'] === [])
-        <x-empty-state title="No {{ Str::lower(implode(' or ', $suggestion['genres'])) }} movies yet" description="Movies show up here once Catalog has some in these genres." />
-    @else
+    @elseif ($suggestion['movies'] !== [])
         <p class="text-sm text-muted">{{ implode(' and ', $suggestion['genres']) }} for a {{ Str::lower($suggestion['weather']['phrase']) }} day.</p>
         <x-movie-row label="Perfect for this weather">
             @foreach ($suggestion['movies'] as $movie)

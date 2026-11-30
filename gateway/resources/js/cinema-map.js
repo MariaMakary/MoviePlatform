@@ -88,9 +88,9 @@ export function mountCinemaMap(root) {
 
         if (from === 'list') {
             map.setView(cinema.position, Math.max(map.getZoom(), CINEMA_ZOOM));
-            map.getContainer().scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            map.getContainer().scrollIntoView({ behavior: scrollBehavior(), block: 'nearest' });
         } else {
-            item.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            item.scrollIntoView({ behavior: scrollBehavior(), block: 'nearest' });
         }
 
         marker.openPopup();
@@ -107,12 +107,6 @@ export function mountCinemaMap(root) {
                 .addTo(cinemaLayer);
             const item = listItem(cinema, index + 1, () => select(index, 'list'));
 
-            list.append(listItem(cinema, () => {
-                map.setView(cinema.position, Math.max(map.getZoom(), CINEMA_ZOOM));
-                marker.openPopup();
-                map.getContainer().scrollIntoView({ behavior: scrollBehavior(), block: 'nearest' });
-            }));
-        }
             marker.on('click', () => select(index, 'map'));
             shown.push({ cinema, marker, item });
             list.append(item);

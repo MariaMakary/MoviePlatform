@@ -1,40 +1,91 @@
-<div class="space-y-12">
-    <section class="relative overflow-hidden rounded-2xl border border-line bg-jet px-6 py-12 sm:px-10 sm:py-16">
-        <div class="pointer-events-none absolute -top-24 -left-24 h-72 w-72 rounded-full bg-cerulean/30 blur-3xl" aria-hidden="true"></div>
-        <div class="pointer-events-none absolute -right-24 -bottom-24 h-72 w-72 rounded-full bg-neon-rose/20 blur-3xl" aria-hidden="true"></div>
+<div>
+    @if ($featured)
+        @php
+            $runtime = $featured['runtime'] ? intdiv($featured['runtime'], 60).'h '.($featured['runtime'] % 60).'m' : null;
+            $genres = collect($featured['genres'])->pluck('name')->join(', ');
+        @endphp
+        <section aria-labelledby="featured-title" data-header-backdrop
+                 class="relative flex h-[clamp(28rem,calc(52vh+4.25rem),34.25rem)] items-end overflow-hidden max-sm:h-auto max-sm:min-h-[32.5rem]">
+            <img src="{{ $featured['backdrop_url'] }}" alt="" fetchpriority="high" class="absolute inset-0 h-full w-full object-cover object-[center_25%]">
+            <div class="absolute inset-0 bg-linear-to-r from-jet via-jet/85 via-32% to-jet/0 to-70% max-sm:hidden" aria-hidden="true"></div>
+            <div class="absolute inset-0 bg-linear-to-t from-jet to-jet/0 to-45% max-sm:from-8% max-sm:via-jet/70 max-sm:via-45% max-sm:to-jet/10 max-sm:to-100%" aria-hidden="true"></div>
 
-        <h1 class="relative max-w-2xl text-3xl font-bold tracking-tight text-fg sm:text-5xl">
-            <span class="text-neon-rose">Discover movies</span>, rate them and plan movie nights with friends.
-        </h1>
-        <p class="relative mt-4 max-w-xl text-base text-muted sm:text-lg">
-            Browse the catalog, keep a watchlist, follow friends and get recommendations based on what you love.
-        </p>
-    </section>
+            <div class="page-container relative pt-28 pb-7 sm:pb-14">
+                <p class="mb-2.5 text-[15px] font-semibold text-cerulean-light">Most popular this week</p>
+                <h1 id="featured-title" class="max-w-[39rem] text-[2.875rem] leading-[0.92] font-bold wrap-anywhere text-fg sm:text-[4rem]">{{ $featured['title'] }}</h1>
 
-    @if ($loggedIn)
-        <livewire:intelligence.recommended-row lazy />
+                <p class="mt-4.5 flex flex-wrap items-center gap-x-4.5 gap-y-1.5 text-[15px] text-muted">
+                    @if ((float) ($featured['vote_average'] ?? 0) > 0)
+                        <span class="inline-flex items-center gap-1.5 font-semibold text-fg" aria-label="TMDB rating {{ number_format($featured['vote_average'], 1) }} out of 10">
+                            <x-icons.star class="h-4 w-4 text-neon-rose" />
+                            <span aria-hidden="true">{{ number_format($featured['vote_average'], 1) }}</span>
+                        </span>
+                    @else
+                        <span class="rounded-md bg-surface-2 px-2 py-0.5 text-xs font-semibold text-cerulean-light" title="No TMDB votes yet">New</span>
+                    @endif
+                    @if ($featured['year'])
+                        <span>{{ $featured['year'] }}</span>
+                    @endif
+                    @if ($runtime)
+                        <span>{{ $runtime }}</span>
+                    @endif
+                    @if ($genres !== '')
+                        <span>{{ $genres }}</span>
+                    @endif
+                </p>
+
+                @if ($featured['overview'])
+                    <p class="mt-3.5 line-clamp-3 max-w-[32.5rem] text-muted">{{ $featured['overview'] }}</p>
+                @endif
+
+                <div class="mt-6.5 flex flex-wrap items-center gap-2.5">
+                    @if ($loggedIn)
+                        <livewire:engagement.watchlist-button :movie-id="$featured['id']" :primary="true" :key="'featured-watchlist-'.$featured['id']" />
+                    @else
+                        <x-button :href="route('register')" size="lg">
+                            <x-icons.bookmark class="h-5 w-5" />
+                            Sign up to save it
+                        </x-button>
+                    @endif
+                    @if ($featured['trailer_key'])
+                        <x-button :href="route('movies.show', $featured['id']).'#trailer'" variant="ghost" size="lg">
+                            <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>
+                            Watch trailer
+                        </x-button>
+                    @endif
+                </div>
+            </div>
+        </section>
+    @else
+        <h1 class="sr-only">{{ config('app.name') }}</h1>
     @endif
 
-    {{-- One notice instead of one per card: the watchlist buttons wait until Engagement answers --}}
-    @if ($loggedIn && $this->isUnavailable('watchlist'))
-        <x-service-unavailable :service="$unavailable['watchlist']" :retry="true" compact />
-    @endif
+    <div @class(['space-y-12', 'page-container mt-10' => $featured])>
+        @if ($loggedIn)
+            <livewire:social.up-next lazy />
+            <livewire:intelligence.recommended-row lazy />
+        @endif
 
-    @include('livewire.home.movie-section', [
-        'section' => 'popular',
-        'title' => 'Popular',
-        'subtitle' => 'What everyone is watching right now.',
-        'showReleaseDate' => false,
-    ])
+        @if ($loggedIn && $this->isUnavailable('watchlist'))
+            <x-service-unavailable :service="$unavailable['watchlist']" :retry="true" compact />
+        @endif
 
-    <livewire:catalog.genre-browser lazy />
+        <livewire:intelligence.weather-row />
 
-    <livewire:intelligence.weather-row />
+        @include('livewire.home.movie-section', [
+            'section' => 'popular',
+            'title' => 'Popular',
+            'subtitle' => 'What everyone is watching right now.',
+            'showReleaseDate' => false,
+        ])
 
-    @include('livewire.home.movie-section', [
-        'section' => 'upcoming',
-        'title' => 'Upcoming',
-        'subtitle' => 'Coming soon to theaters.',
-        'showReleaseDate' => true,
-    ])
+        @include('livewire.home.movie-section', [
+            'section' => 'upcoming',
+            'title' => 'Upcoming',
+            'subtitle' => 'Coming soon to theaters.',
+            'showReleaseDate' => true,
+        ])
+
+        <livewire:catalog.genre-browser lazy />
+    </div>
 </div>

@@ -22,7 +22,10 @@ class MoviePage extends Component
         return view('livewire.catalog.movie-page', [
             'movie' => $movie,
             'upcoming' => $movie !== null && $this->isUpcoming($movie['release_date']),
-        ])->title($movie['title'] ?? 'Movie');
+        ])->title($movie['title'] ?? 'Movie')->layoutData([
+            'overlayHeader' => $movie !== null,
+            'hideTabBar' => $movie !== null,
+        ]);
     }
 
     private function isUpcoming(?string $releaseDate): bool
