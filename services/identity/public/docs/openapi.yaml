@@ -2,11 +2,29 @@ openapi: 3.0.3
 info:
   title: Identity API
   version: 1.0.0
-  description: Users, auth, social login, roles and JWT issuing. The contract is docs/api/identity.md; this file matches it.
+  description: |
+    Users, authentication, roles and JWT issuing. The contract is docs/api/identity.md; this file matches it (task 1351).
+
+    **Try it out:** call POST /api/login below, copy `data.token` from the answer, then press **Authorize** and paste
+    it. The token lasts 30 minutes and works on every service's page. Guest routes work without a token.
+
+    **Rate limits:** register, login, forgot and reset are limited per email address (login 5 per minute, register 5
+    per 10 minutes, forgot 3 per 10 minutes, reset 5 per 10 minutes) and answer 429 with a Retry-After header. Every
+    route also has the common limit of 60 requests per minute per user.
 servers:
   - url: http://127.0.0.1:8001
 tags:
   - name: Health
+  - name: Authentication
+    description: Tokens are RS256 JWTs valid for 30 minutes. Identity keeps no session.
+  - name: Profile
+    description: The logged-in user changes their own account. 401 without a valid token or for a deleted user, 403 "Account blocked." for a blocked user.
+  - name: Password reset
+    description: Every email field refuses control characters such as line breaks (422 on email).
+  - name: Users
+    description: Public users, built by PublicUserResource, never with the email or the role. Blocked users are still returned by id.
+  - name: Admin
+    description: Admin token only; a normal user gets 403 "This action is unauthorized.".
 paths:
   /api/health:
     get:
@@ -26,6 +44,568 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Health'
+
+  # ---------------------------------------------------------------- Authentication
+  /api/register:
+    post:
+      tags: [Authentication]
+      summary: Creates an account with email and password and logs it in
+      description: The email is saved in lowercase and the role is always user (role and is_blocked in the request are ignored). Publishes UserRegistered after the user is saved.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password, password_confirmation]
+              properties:
+                name:
+                  type: string
+                  maxLength: 100
+                email:
+                  type: string
+                  format: email
+                  maxLength: 255
+                  description: Not already used, in any letter case
+                password:
+                  type: string
+                  minLength: 8
+                  maxLength: 72
+                  description: bcrypt reads only the first 72 bytes
+                password_confirmation:
+                  type: string
+                  description: Equal to password
+            example:
+              name: Maria Makary
+              email: maria@example.com
+              password: secret-password
+              password_confirmation: secret-password
+      responses:
+        '201':
+          $ref: '#/components/responses/Auth'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyAttempts'
+
+  /api/login:
+    post:
+      tags: [Authentication]
+      summary: Logs in with email and password
+      description: The email is compared in lowercase. A wrong password, an unknown email and a social-login account without a password all get the same 401, so nobody can tell which emails exist.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 255
+                password:
+                  type: string
+                  maxLength: 255
+            example:
+              email: maria@example.com
+              password: secret-password
+      responses:
+        '200':
+          $ref: '#/components/responses/Auth'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Invalid credentials.
+        '403':
+          $ref: '#/components/responses/Blocked'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyAttempts'
+
+  /api/logout:
+    post:
+      tags: [Authentication]
+      summary: Accepted so the Gateway has one call for logging out; nothing is revoked
+      description: The Gateway deletes the token from its session and the token expires within 30 minutes.
+      responses:
+        '204':
+          description: No body
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+
+  /api/token/refresh:
+    post:
+      tags: [Authentication]
+      summary: Exchanges a still valid token for a new one
+      description: The user is reloaded, so the new token carries the current name and role. The Gateway calls it when its token expires in less than 10 minutes and right after a rename.
+      responses:
+        '200':
+          $ref: '#/components/responses/Auth'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Blocked'
+
+  /api/me:
+    get:
+      tags: [Authentication]
+      summary: The current user, with their favorite genre ids
+      responses:
+        '200':
+          $ref: '#/components/responses/Me'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Blocked'
+    put:
+      tags: [Profile]
+      summary: Sets the name and the bio
+      description: Both are trimmed. A missing, empty or blank bio clears it. The token keeps the old name until it is refreshed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  maxLength: 100
+                bio:
+                  type: string
+                  nullable: true
+                  maxLength: 500
+            example:
+              name: Maria Makary
+              bio: Sci-fi first.
+      responses:
+        '200':
+          $ref: '#/components/responses/Me'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Blocked'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  # ---------------------------------------------------------------- Profile
+  /api/me/avatar:
+    post:
+      tags: [Profile]
+      summary: Uploads a new avatar (jpg or png, max 2 MB)
+      description: Checked by its content, not its name. Saved as public/avatars/<uuid>.<jpg|png> and served by Identity; avatar becomes its full URL. The previous uploaded avatar is deleted.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [avatar]
+              properties:
+                avatar:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: The user as in GET /api/me
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeData'
+              example:
+                data: {id: 0193a7c0-1111-7aaa-8bbb-000000000001, name: Maria Makary, email: maria@example.com, avatar: 'http://localhost:8001/avatars/0193a7c5-3333-7aaa-8bbb-000000000020.png', bio: null, role: user, genre_ids: []}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Blocked'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/me/password:
+    put:
+      tags: [Profile]
+      summary: Changes the password
+      description: Tokens already issued stay valid until they expire. A social-login account without a password gets 422 on current_password and is told to use "Forgot password".
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, password, password_confirmation]
+              properties:
+                current_password:
+                  type: string
+                  maxLength: 255
+                password:
+                  type: string
+                  minLength: 8
+                  maxLength: 72
+                password_confirmation:
+                  type: string
+            example:
+              current_password: secret-password
+              password: new-secret-password
+              password_confirmation: new-secret-password
+      responses:
+        '204':
+          description: No body
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Blocked'
+        '422':
+          description: Wrong or missing current password, or an invalid new password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: The current password is incorrect.
+                errors:
+                  current_password: [The current password is incorrect.]
+
+  /api/me/genres:
+    put:
+      tags: [Profile]
+      summary: Replaces the user's favorite genres
+      description: An empty list clears them. The ids are Catalog genres.id; Identity does not check them with Catalog. Publishes UserGenresUpdated with the full new list.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [genre_ids]
+              properties:
+                genre_ids:
+                  type: array
+                  maxItems: 20
+                  uniqueItems: true
+                  items:
+                    type: string
+                    format: uuid
+            example:
+              genre_ids: [0193a7b0-2222-7aaa-8bbb-000000000010, 0193a7b0-2222-7aaa-8bbb-000000000011]
+      responses:
+        '200':
+          description: The user as in GET /api/me, with the new genre_ids
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeData'
+              example:
+                data: {id: 0193a7c0-1111-7aaa-8bbb-000000000001, name: Maria Makary, email: maria@example.com, avatar: null, bio: null, role: user, genre_ids: [0193a7b0-2222-7aaa-8bbb-000000000010, 0193a7b0-2222-7aaa-8bbb-000000000011]}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Blocked'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  # ---------------------------------------------------------------- Password reset
+  /api/password/forgot:
+    post:
+      tags: [Password reset]
+      summary: Emails a reset link to the account, if it exists
+      description: The answer is always the same. The link goes to the Gateway's /reset-password page, works once for 60 minutes, and asking again replaces the older link.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 255
+            example:
+              email: maria@example.com
+      responses:
+        '200':
+          description: Also for an unknown email
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+              example:
+                data: {message: 'If this email exists, we sent you a link.'}
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyAttempts'
+
+  /api/password/reset:
+    post:
+      tags: [Password reset]
+      summary: Sets a new password with the token from the link
+      description: The token is deleted after use. Works for social-login accounts too (their first password). Tokens already issued stay valid until they expire.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, token, password, password_confirmation]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 255
+                token:
+                  type: string
+                password:
+                  type: string
+                  minLength: 8
+                  maxLength: 72
+                password_confirmation:
+                  type: string
+            example:
+              email: maria@example.com
+              token: 3f1c6a…
+              password: new-secret-password
+              password_confirmation: new-secret-password
+      responses:
+        '204':
+          description: No body
+        '422':
+          description: Wrong, used or expired token, an unknown email, or other invalid fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: This password reset link is invalid or has expired.
+                errors:
+                  token: [This password reset link is invalid or has expired.]
+        '429':
+          $ref: '#/components/responses/TooManyAttempts'
+
+  # ---------------------------------------------------------------- Users
+  /api/users/{id}:
+    get:
+      tags: [Users]
+      summary: One public user
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+      responses:
+        '200':
+          description: The user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/PublicUser'
+              example:
+                data: {id: 0193a7c0-1111-7aaa-8bbb-000000000001, name: Maria Makary, avatar: null, bio: Sci-fi first., created_at: '2026-10-30T18:20:00Z'}
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/users:
+    get:
+      tags: [Users]
+      summary: Public users for a list of ids, in the order of the ids
+      description: Unknown ids are skipped, so the result can be shorter than the request. A repeated id is returned once. Not paginated.
+      security: []
+      parameters:
+        - name: ids
+          in: query
+          required: true
+          description: Comma-separated Identity user ids, each a UUID, at most 100
+          schema:
+            type: string
+          example: 0193a7c0-2222-7aaa-8bbb-000000000002,0193a7c0-1111-7aaa-8bbb-000000000001
+      responses:
+        '200':
+          $ref: '#/components/responses/PublicUserList'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/users/search:
+    get:
+      tags: [Users]
+      summary: Finds people by name (at most 10, sorted by name)
+      description: Matches any part of the name in any letter case; % and _ are plain characters. Blocked users are left out. Not paginated.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+          example: mar
+      responses:
+        '200':
+          $ref: '#/components/responses/PublicUserList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  # ---------------------------------------------------------------- Admin
+  /api/admin/users:
+    get:
+      tags: [Admin]
+      summary: Every user, blocked users and admins included, newest first
+      parameters:
+        - name: q
+          in: query
+          description: Matches any part of the name or the email, in any letter case; % and _ are plain characters. Empty lists everyone.
+          schema:
+            type: string
+            maxLength: 100
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: One page of users
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AdminUser'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+              example:
+                data:
+                  - {id: 0193a7c0-1111-7aaa-8bbb-000000000001, name: Maria Makary, email: maria@example.com, avatar: null, role: user, is_blocked: false, created_at: '2026-10-30T18:20:00Z'}
+                meta: {current_page: 1, last_page: 1, total: 1}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/admin/users/{id}/block:
+    patch:
+      tags: [Admin]
+      summary: Blocks a user
+      description: Publishes UserBlocked, only when the user was not blocked. Engagement and Social hide the user's content when they receive it. An admin cannot block their own account (422).
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+      responses:
+        '200':
+          $ref: '#/components/responses/AdminUserData'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/admin/users/{id}/unblock:
+    patch:
+      tags: [Admin]
+      summary: Unblocks a user
+      description: Publishes UserUnblocked, only when the user was blocked. Reviews an admin hid stay hidden.
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+      responses:
+        '200':
+          $ref: '#/components/responses/AdminUserData'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/admin/users/{id}:
+    delete:
+      tags: [Admin]
+      summary: Deletes an account
+      description: Deletes the user with their favorite genres, a pending password reset and their uploaded avatar file. Publishes UserDeleted; the other services delete their data when they receive it. An admin cannot delete their own account (422).
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+      responses:
+        '204':
+          description: No body
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/stats:
+    get:
+      tags: [Admin]
+      summary: User numbers for the admin dashboard
+      description: signups always has 30 entries, the last 30 UTC days with today, oldest first; count 0 for a day without signups.
+      responses:
+        '200':
+          description: The numbers
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      total_users:
+                        type: integer
+                      blocked_users:
+                        type: integer
+                      admins:
+                        type: integer
+                      signups:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            date:
+                              type: string
+                              format: date
+                            count:
+                              type: integer
+              example:
+                data:
+                  total_users: 42
+                  blocked_users: 2
+                  admins: 1
+                  signups:
+                    - {date: '2026-10-20', count: 0}
+                    - {date: '2026-10-21', count: 3}
+                    - {date: '2026-11-18', count: 1}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -36,6 +616,30 @@ components:
       type: apiKey
       in: header
       name: X-Service-Token
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PerPage:
+      name: per_page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    UserIdPath:
+      name: id
+      in: path
+      required: true
+      description: Identity users.id
+      schema:
+        type: string
+        format: uuid
   schemas:
     Health:
       type: object
@@ -74,7 +678,157 @@ components:
           type: integer
         total:
           type: integer
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          description: Always lowercase
+        avatar:
+          type: string
+          nullable: true
+        bio:
+          type: string
+          nullable: true
+        role:
+          type: string
+          enum: [user, admin]
+    Me:
+      allOf:
+        - $ref: '#/components/schemas/User'
+        - type: object
+          properties:
+            genre_ids:
+              type: array
+              description: The user's favorite Catalog genres.id, sorted by id
+              items:
+                type: string
+                format: uuid
+    MeData:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Me'
+    PublicUser:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        avatar:
+          type: string
+          nullable: true
+        bio:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+    AdminUser:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+        avatar:
+          type: string
+          nullable: true
+        role:
+          type: string
+          enum: [user, admin]
+        is_blocked:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
   responses:
+    Auth:
+      description: The token, when it expires and the user
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: object
+                properties:
+                  token:
+                    type: string
+                  expires_at:
+                    type: string
+                    format: date-time
+                  user:
+                    $ref: '#/components/schemas/User'
+          example:
+            data:
+              token: eyJhbGciOiJSUzI1NiIs…
+              expires_at: '2026-11-03T18:50:00Z'
+              user: {id: 0193a7c0-1111-7aaa-8bbb-000000000001, name: Maria Makary, email: maria@example.com, avatar: null, bio: null, role: user}
+    Me:
+      description: The current user
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MeData'
+          example:
+            data: {id: 0193a7c0-1111-7aaa-8bbb-000000000001, name: Maria Makary, email: maria@example.com, avatar: null, bio: null, role: user, genre_ids: [0193a7b0-2222-7aaa-8bbb-000000000010]}
+    PublicUserList:
+      description: Public users
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PublicUser'
+          example:
+            data:
+              - {id: 0193a7c0-2222-7aaa-8bbb-000000000002, name: Tonio Jreige, avatar: null, bio: null, created_at: '2026-10-31T09:00:00Z'}
+              - {id: 0193a7c0-1111-7aaa-8bbb-000000000001, name: Maria Makary, avatar: null, bio: Sci-fi first., created_at: '2026-10-30T18:20:00Z'}
+    AdminUserData:
+      description: The admin user
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                $ref: '#/components/schemas/AdminUser'
+          example:
+            data: {id: 0193a7c0-1111-7aaa-8bbb-000000000001, name: Maria Makary, email: maria@example.com, avatar: null, role: user, is_blocked: true, created_at: '2026-10-30T18:20:00Z'}
+    Blocked:
+      description: The account is blocked
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Account blocked.
+    TooManyAttempts:
+      description: Too many attempts for this email; see the Retry-After header
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Too many attempts. Try again in 42 seconds.
     Unauthenticated:
       description: Missing, invalid or expired token
       content:

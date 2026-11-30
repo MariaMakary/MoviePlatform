@@ -2,11 +2,25 @@ openapi: 3.0.3
 info:
   title: Catalog API
   version: 1.0.0
-  description: TMDB integration, local movie database, search, genres and people. The contract is docs/api/catalog.md; this file matches it.
+  description: |
+    Movies, genres and people, filled from TMDB. The contract is docs/api/catalog.md; this file matches it (task 1352).
+    Every other service refers to a movie by its Catalog id (UUID), never by tmdb_id.
+
+    **Try it out:** most routes are for guests. For Admin routes, log in with POST /api/login on Identity's page
+    (http://127.0.0.1:8001/docs/) with an admin account, copy the token, then press **Authorize** here. Internal routes
+    need the X-Service-Token of the other services (serviceToken).
 servers:
   - url: http://127.0.0.1:8002
 tags:
   - name: Health
+  - name: Movies
+    description: Lists that read TMDB create the movies they show in Catalog, so every card has a Catalog id.
+  - name: Genres
+  - name: People
+  - name: Internal
+    description: For other services only, with X-Service-Token (MoviePlatform\Common\Integration\InternalClient).
+  - name: Admin
+    description: Admin token only; no token gives 401, a user token 403 "This action is unauthorized.". An id that is not a UUID answers 404.
 paths:
   /api/health:
     get:
@@ -26,6 +40,591 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Health'
+
+  # ---------------------------------------------------------------- Movies
+  /api/movies:
+    get:
+      tags: [Movies]
+      summary: Movie cards for a list of ids, in the order of the ids
+      description: Unknown ids are skipped, so the result can be shorter than the request. A repeated id is returned once. Not paginated.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Ids'
+      responses:
+        '200':
+          $ref: '#/components/responses/CardList'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/movies/{id}:
+    get:
+      tags: [Movies]
+      summary: Everything the movie page shows
+      description: A TMDB movie never synced, or synced more than 7 days ago, is first synced from TMDB (details, genres, cast, director, trailer). If TMDB is down, the local copy is served. A movie added by an admin is never synced.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/MovieIdPath'
+      responses:
+        '200':
+          description: The movie
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/MovieDetail'
+              example:
+                data:
+                  id: 0193a7c1-3333-7aaa-8bbb-000000000100
+                  title: Inception
+                  overview: Cobb, a skilled thief who commits corporate espionage by infiltrating the subconscious of his targets…
+                  poster_url: https://image.tmdb.org/t/p/w342/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg
+                  backdrop_url: https://image.tmdb.org/t/p/w1280/8ZTVqvKDQ8emSGUEMjsS4yHAwrp.jpg
+                  year: 2010
+                  release_date: '2010-07-15'
+                  runtime: 148
+                  vote_average: 8.4
+                  genres: [{id: 0193a7c1-4444-7aaa-8bbb-000000000001, name: Action}]
+                  directors: [{id: 0193a7c1-5555-7aaa-8bbb-000000000001, name: Christopher Nolan, photo_url: 'https://image.tmdb.org/t/p/w185/xuAIuYSmsUzKlUMBFGVZaWsY3DZ.jpg'}]
+                  cast: [{id: 0193a7c1-5555-7aaa-8bbb-000000000002, name: Leonardo DiCaprio, character: Cobb, photo_url: 'https://image.tmdb.org/t/p/w185/wo2hJpn04vbtmh0B9utCFdsQhxM.jpg'}]
+                  trailer_key: YoHD9XEInc0
+        '404':
+          $ref: '#/components/responses/MovieNotFound'
+
+  /api/movies/{id}/similar:
+    get:
+      tags: [Movies]
+      summary: Up to 12 related movies, in TMDB's order
+      description: TMDB's recommendations, or its similar movies when there are none (task 1333). Never the movie itself. Cached 2 hours. A movie added by an admin, or one TMDB no longer knows, gives an empty list. Not paginated.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/MovieIdPath'
+      responses:
+        '200':
+          $ref: '#/components/responses/CardList'
+        '404':
+          $ref: '#/components/responses/MovieNotFound'
+        '503':
+          $ref: '#/components/responses/TmdbUnavailable'
+
+  /api/movies/popular:
+    get:
+      tags: [Movies]
+      summary: TMDB's popular movies, 20 per page, with Catalog ids
+      description: A movie seen for the first time is created from the list data; a saved movie takes the list's current vote_average unless an admin edited it (task 1332). Each TMDB page is cached 2 hours. last_page is at most 500.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/TmdbPage'
+      responses:
+        '200':
+          $ref: '#/components/responses/CardPage'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/TmdbUnavailable'
+
+  /api/movies/upcoming:
+    get:
+      tags: [Movies]
+      summary: Movies coming out soon in TMDB_REGION (default US)
+      description: Like popular. Only movies whose regional date and saved release_date are both after today (UTC) are kept (task 1334), so a page can hold fewer than 20; meta stays TMDB's.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/TmdbPage'
+      responses:
+        '200':
+          $ref: '#/components/responses/CardPage'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/TmdbUnavailable'
+
+  /api/movies/search:
+    get:
+      tags: [Movies]
+      summary: Searches movies by title, genre and release year
+      description: All filters work together; without any filter it lists every movie. With q, titles match case-insensitively anywhere. When fewer than 10 local movies match, TMDB's first search page is asked once and missing movies are created. TMDB down returns the local results.
+      security: []
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+          example: incep
+        - name: genre
+          in: query
+          description: A Catalog genre id
+          schema:
+            type: string
+            format: uuid
+        - name: year
+          in: query
+          description: Release year
+          schema:
+            type: integer
+          example: 2010
+        - name: sort
+          in: query
+          description: Always descending; movies without a value come last
+          schema:
+            type: string
+            enum: [popularity, vote_average, release_date]
+            default: popularity
+        - $ref: '#/components/parameters/TmdbPage'
+      responses:
+        '200':
+          $ref: '#/components/responses/CardPage'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  # ---------------------------------------------------------------- Genres
+  /api/genres:
+    get:
+      tags: [Genres]
+      summary: All genres, alphabetical, with their Catalog ids
+      description: About 19 rows, filled by catalog:sync-genres. Not paginated.
+      security: []
+      responses:
+        '200':
+          description: The genres
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Genre'
+              example:
+                data:
+                  - {id: 0193a7c1-4444-7aaa-8bbb-000000000001, name: Action}
+                  - {id: 0193a7c1-4444-7aaa-8bbb-000000000002, name: Adventure}
+
+  /api/genres/{id}/movies:
+    get:
+      tags: [Genres]
+      summary: The local movies of one genre, 20 per page, sorted descending
+      description: No TMDB call.
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Catalog genres.id
+          schema:
+            type: string
+            format: uuid
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [popularity, vote_average]
+            default: popularity
+        - $ref: '#/components/parameters/TmdbPage'
+      responses:
+        '200':
+          $ref: '#/components/responses/CardPage'
+        '404':
+          description: Unknown genre, or not a UUID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Genre not found.
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  # ---------------------------------------------------------------- People
+  /api/people/{id}:
+    get:
+      tags: [People]
+      summary: A person's details and filmography
+      description: Synced from TMDB on first open, then at most once every 7 days. Movie credits only (acting and directing); new movies are created from the credit data. TMDB down serves the local data.
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Catalog person id, as in a movie's cast and directors
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The person
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Person'
+              example:
+                data:
+                  id: 0193a7c1-5555-7aaa-8bbb-000000000001
+                  name: Christopher Nolan
+                  photo_url: https://image.tmdb.org/t/p/w185/xuAIuYSmsUzKlUMBFGVZaWsY3DZ.jpg
+                  biography: Christopher Edward Nolan is a British-American filmmaker…
+                  birthday: '1970-07-30'
+                  known_for: Directing
+                  filmography:
+                    acting: []
+                    directing:
+                      - {id: 0193a7c1-3333-7aaa-8bbb-000000000100, title: Inception, poster_url: 'https://image.tmdb.org/t/p/w342/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg', year: 2010, release_date: '2010-07-15', vote_average: 8.4, genres: [Action, Science Fiction]}
+        '404':
+          description: Unknown person, or not a UUID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Person not found.
+
+  # ---------------------------------------------------------------- Internal
+  /api/internal/discover:
+    get:
+      tags: [Internal]
+      summary: The most popular local movies in some genres
+      description: TMDB is not called. A movie in any of the genres matches, by name or by id (both can be sent). Sorted by popularity; a movie in several genres appears once. Unknown genres match nothing.
+      security: [{serviceToken: []}]
+      parameters:
+        - name: genres
+          in: query
+          description: Required without genre_ids. Comma-separated genre names as in GET /api/genres, at most 10
+          schema:
+            type: string
+          example: Comedy,Adventure
+        - name: genre_ids
+          in: query
+          description: Required without genres. Comma-separated Catalog genre ids, at most 10
+          schema:
+            type: string
+        - name: exclude_ids
+          in: query
+          description: Comma-separated Catalog movie ids to leave out, at most 100
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        '200':
+          $ref: '#/components/responses/CardList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/internal/movies:
+    get:
+      tags: [Internal]
+      summary: The same movie cards as GET /api/movies?ids=, for other services
+      security: [{serviceToken: []}]
+      parameters:
+        - $ref: '#/components/parameters/Ids'
+      responses:
+        '200':
+          $ref: '#/components/responses/CardList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/internal/movies/{id}/features:
+    get:
+      tags: [Internal]
+      summary: The movie's genre, cast and director ids, for taste profiles
+      description: Cast ids follow the billing order.
+      security: [{serviceToken: []}]
+      parameters:
+        - $ref: '#/components/parameters/MovieIdPath'
+      responses:
+        '200':
+          description: The features
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      genre_ids:
+                        type: array
+                        items:
+                          type: string
+                          format: uuid
+                      cast_ids:
+                        type: array
+                        items:
+                          type: string
+                          format: uuid
+                      director_ids:
+                        type: array
+                        items:
+                          type: string
+                          format: uuid
+              example:
+                data:
+                  genre_ids: [0193a7c1-1111-7aaa-8bbb-000000000001, 0193a7c1-1111-7aaa-8bbb-000000000002]
+                  cast_ids: [0193a7c1-2222-7aaa-8bbb-000000000010, 0193a7c1-2222-7aaa-8bbb-000000000011]
+                  director_ids: [0193a7c1-2222-7aaa-8bbb-000000000020]
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/MovieNotFound'
+
+  /api/internal/movies/{id}/similar:
+    get:
+      tags: [Internal]
+      summary: The same list as the public similar endpoint
+      description: Cached in Redis for 2 hours (tmdb:similar:<tmdb_id>). A movie without a tmdb_id, or one TMDB no longer knows, gives an empty list.
+      security: [{serviceToken: []}]
+      parameters:
+        - $ref: '#/components/parameters/MovieIdPath'
+      responses:
+        '200':
+          $ref: '#/components/responses/CardList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/MovieNotFound'
+        '503':
+          $ref: '#/components/responses/TmdbUnavailable'
+
+  # ---------------------------------------------------------------- Admin
+  /api/admin/movies:
+    get:
+      tags: [Admin]
+      summary: All local movies, by title, 20 per page
+      parameters:
+        - name: q
+          in: query
+          description: Part of the title, case-insensitive
+          schema:
+            type: string
+            maxLength: 100
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        '200':
+          description: One page of admin movies
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AdminMovie'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+              example:
+                data:
+                  - id: 0193a7c1-3333-7aaa-8bbb-000000000100
+                    tmdb_id: 27205
+                    title: Inception
+                    overview: Cobb, a skilled thief…
+                    poster_path: /oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg
+                    poster_url: https://image.tmdb.org/t/p/w342/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg
+                    release_date: '2010-07-15'
+                    runtime: 148
+                    genre_ids: [0193a7c1-4444-7aaa-8bbb-000000000001, 0193a7c1-4444-7aaa-8bbb-000000000017]
+                    genres: [Action, Science Fiction]
+                    is_edited: false
+                    synced_at: '2026-11-18T09:00:00Z'
+                    updated_at: '2026-11-18T09:00:00Z'
+                meta: {current_page: 1, last_page: 5, total: 98}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/admin/movies/{id}:
+    put:
+      tags: [Admin]
+      summary: Replaces the movie's editable fields and genres
+      description: Sets is_edited, so TMDB syncs never overwrite these fields (cast, directors and trailer still come from TMDB). Every field is sent; null clears it.
+      parameters:
+        - $ref: '#/components/parameters/MovieIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, overview, poster_path, release_date, runtime, genre_ids]
+              properties:
+                title:
+                  type: string
+                  maxLength: 255
+                overview:
+                  type: string
+                  nullable: true
+                  maxLength: 5000
+                poster_path:
+                  type: string
+                  nullable: true
+                  maxLength: 255
+                  pattern: '^/[A-Za-z0-9_.-]+$'
+                  description: A TMDB image path
+                release_date:
+                  type: string
+                  format: date
+                  nullable: true
+                runtime:
+                  type: integer
+                  nullable: true
+                  minimum: 1
+                  maximum: 1000
+                genre_ids:
+                  type: array
+                  maxItems: 20
+                  uniqueItems: true
+                  description: Existing Catalog genre ids; can be empty
+                  items:
+                    type: string
+                    format: uuid
+            example:
+              title: Inception
+              overview: Cobb, a skilled thief…
+              poster_path: /oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg
+              release_date: '2010-07-15'
+              runtime: 148
+              genre_ids: [0193a7c1-4444-7aaa-8bbb-000000000001]
+      responses:
+        '200':
+          $ref: '#/components/responses/AdminMovieData'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/MovieNotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      tags: [Admin]
+      summary: Deletes the movie with its genres and credits
+      description: Publishes MovieDeleted after the commit, so Engagement, Social and Intelligence remove their data about it. A movie still popular or found by a search comes back from TMDB with a new id.
+      parameters:
+        - $ref: '#/components/parameters/MovieIdPath'
+      responses:
+        '204':
+          description: No body
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/MovieNotFound'
+
+  /api/admin/movies/import:
+    post:
+      tags: [Admin]
+      summary: Imports one movie from TMDB by its TMDB id
+      description: With its genres, cast, directors and trailer.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tmdb_id]
+              properties:
+                tmdb_id:
+                  type: integer
+                  minimum: 1
+            example:
+              tmdb_id: 27205
+      responses:
+        '201':
+          $ref: '#/components/responses/AdminMovieData'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          description: Already in the catalog, or TMDB has no movie with this id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: This movie is already in the catalog.
+                errors:
+                  tmdb_id: [This movie is already in the catalog.]
+        '503':
+          $ref: '#/components/responses/TmdbUnavailable'
+
+  /api/admin/genre-counts:
+    post:
+      tags: [Admin]
+      summary: Turns per-movie counts into totals per genre
+      description: For the dashboard's popular genres chart. A movie adds its count to every genre it has; unknown movie ids are ignored and genres with 0 are left out. Highest count first, ties alphabetical. Not paginated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [movie_counts]
+              properties:
+                movie_counts:
+                  type: object
+                  description: At most 1000 keys; each key a Catalog movie id, each value an integer ≥ 0. Can be {}
+                  additionalProperties:
+                    type: integer
+                    minimum: 0
+            example:
+              movie_counts:
+                0193a7c1-3333-7aaa-8bbb-000000000100: 54
+                0193a7c1-3333-7aaa-8bbb-000000000101: 20
+      responses:
+        '200':
+          description: Totals by genre name
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        genre:
+                          type: string
+                        count:
+                          type: integer
+              example:
+                data:
+                  - {genre: Science Fiction, count: 74}
+                  - {genre: Action, count: 54}
+                  - {genre: Adventure, count: 20}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -36,6 +635,32 @@ components:
       type: apiKey
       in: header
       name: X-Service-Token
+  parameters:
+    TmdbPage:
+      name: page
+      in: query
+      description: 20 movies per page
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 1
+    MovieIdPath:
+      name: id
+      in: path
+      required: true
+      description: Catalog movies.id
+      schema:
+        type: string
+        format: uuid
+    Ids:
+      name: ids
+      in: query
+      required: true
+      description: Comma-separated Catalog movie ids, each a UUID, at most 100
+      schema:
+        type: string
+      example: 0193a7c1-3333-7aaa-8bbb-000000000101,0193a7c1-3333-7aaa-8bbb-000000000100
   schemas:
     Health:
       type: object
@@ -74,9 +699,252 @@ components:
           type: integer
         total:
           type: integer
+    MovieCard:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        poster_url:
+          type: string
+          nullable: true
+          description: Full TMDB image URL (w342)
+        year:
+          type: integer
+          nullable: true
+        release_date:
+          type: string
+          format: date
+          nullable: true
+        vote_average:
+          type: number
+          nullable: true
+          description: TMDB average, 0–10, one decimal
+        genres:
+          type: array
+          description: Genre names, alphabetical
+          items:
+            type: string
+    Genre:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    PersonRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        photo_url:
+          type: string
+          nullable: true
+          description: Full TMDB image URL (w185)
+    MovieDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        overview:
+          type: string
+          nullable: true
+        poster_url:
+          type: string
+          nullable: true
+        backdrop_url:
+          type: string
+          nullable: true
+          description: Full TMDB image URL (w1280)
+        year:
+          type: integer
+          nullable: true
+        release_date:
+          type: string
+          format: date
+          nullable: true
+        runtime:
+          type: integer
+          nullable: true
+          description: Minutes
+        vote_average:
+          type: number
+          nullable: true
+        genres:
+          type: array
+          items:
+            $ref: '#/components/schemas/Genre'
+        directors:
+          type: array
+          items:
+            $ref: '#/components/schemas/PersonRef'
+        cast:
+          type: array
+          description: Billing order, at most 15
+          items:
+            allOf:
+              - $ref: '#/components/schemas/PersonRef'
+              - type: object
+                properties:
+                  character:
+                    type: string
+                    nullable: true
+        trailer_key:
+          type: string
+          nullable: true
+          description: YouTube video key
+    Person:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        photo_url:
+          type: string
+          nullable: true
+        biography:
+          type: string
+          nullable: true
+        birthday:
+          type: string
+          format: date
+          nullable: true
+        known_for:
+          type: string
+          nullable: true
+          description: TMDB department, e.g. Acting, Directing
+        filmography:
+          type: object
+          properties:
+            acting:
+              type: array
+              description: Newest first, movies without a release date last
+              items:
+                $ref: '#/components/schemas/MovieCard'
+            directing:
+              type: array
+              items:
+                $ref: '#/components/schemas/MovieCard'
+    AdminMovie:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tmdb_id:
+          type: integer
+          nullable: true
+          description: null for a movie added by hand
+        title:
+          type: string
+        overview:
+          type: string
+          nullable: true
+        poster_path:
+          type: string
+          nullable: true
+          description: TMDB image path, what PUT takes
+        poster_url:
+          type: string
+          nullable: true
+        release_date:
+          type: string
+          format: date
+          nullable: true
+        runtime:
+          type: integer
+          nullable: true
+        genre_ids:
+          type: array
+          description: Sorted by genre name
+          items:
+            type: string
+            format: uuid
+        genres:
+          type: array
+          items:
+            type: string
+        is_edited:
+          type: boolean
+          description: true once an admin edited it; the TMDB sync then never changes its fields or genres
+        synced_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
   responses:
+    CardList:
+      description: Movie cards
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MovieCard'
+          example:
+            data:
+              - {id: 0193a7c1-3333-7aaa-8bbb-000000000101, title: Interstellar, poster_url: 'https://image.tmdb.org/t/p/w342/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg', year: 2014, release_date: '2014-11-05', vote_average: 8.5, genres: [Adventure, Drama, Science Fiction]}
+              - {id: 0193a7c1-3333-7aaa-8bbb-000000000100, title: Inception, poster_url: 'https://image.tmdb.org/t/p/w342/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg', year: 2010, release_date: '2010-07-15', vote_average: 8.4, genres: [Action, Science Fiction]}
+    CardPage:
+      description: One page of movie cards
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MovieCard'
+              meta:
+                $ref: '#/components/schemas/Meta'
+          example:
+            data:
+              - {id: 0193a7c1-3333-7aaa-8bbb-000000000100, title: Inception, poster_url: 'https://image.tmdb.org/t/p/w342/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg', year: 2010, release_date: '2010-07-15', vote_average: 8.4, genres: [Action, Science Fiction]}
+            meta: {current_page: 1, last_page: 500, total: 10000}
+    AdminMovieData:
+      description: The admin movie
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                $ref: '#/components/schemas/AdminMovie'
+    MovieNotFound:
+      description: Unknown movie, or not a UUID
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Movie not found.
+    TmdbUnavailable:
+      description: TMDB is down and the answer is not cached
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: TMDB is unavailable.
     Unauthenticated:
-      description: Missing, invalid or expired token
+      description: Missing, invalid or expired token (or service token for internal routes)
       content:
         application/json:
           schema:
