@@ -10,6 +10,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class WeatherClientTest extends TestCase
 {
@@ -18,6 +19,8 @@ class WeatherClientTest extends TestCase
     private int $cityStatus = 200;
 
     private bool $timeout = false;
+
+    private bool $nominatimTimeout = false;
 
     private array $weather = [];
 
@@ -33,11 +36,13 @@ class WeatherClientTest extends TestCase
         $this->city = ['place_id' => 1, 'address' => ['city' => 'Beirut', 'country' => 'Lebanon']];
 
         Http::fake(function (Request $request) {
-            if ($this->timeout) {
+            $nominatim = str_contains($request->url(), 'nominatim.openstreetmap.org');
+
+            if ($this->timeout || ($nominatim && $this->nominatimTimeout)) {
                 throw new ConnectionException('cURL error 28: Operation timed out');
             }
 
-            return str_contains($request->url(), 'nominatim.openstreetmap.org')
+            return $nominatim
                 ? Http::response($this->cityStatus === 200 ? $this->city : ['error' => 'Too many requests'], $this->cityStatus)
                 : Http::response($this->weatherStatus === 200 ? $this->weather : ['error' => true, 'reason' => 'Weather failed'], $this->weatherStatus);
         });
@@ -162,11 +167,47 @@ class WeatherClientTest extends TestCase
             }
         }
 
-        $this->weatherStatus = 200;
+        // Open-Meteo down while Nominatim works: still 503, and the city is not even asked.
+        $this->assertSame(0, $this->sent('nominatim.openstreetmap.org'));
+    }
+
+    public function test_a_city_lookup_failure_still_gives_the_weather_without_a_city(): void
+    {
+        foreach ([429, 500, 'timeout'] as $failure) {
+            Cache::flush();
+            $this->cityStatus = $failure === 'timeout' ? 200 : $failure;
+            $this->nominatimTimeout = $failure === 'timeout';
+
+            $this->assertSame(
+                ['icon_code' => 1, 'phrase' => 'Mainly clear', 'temp' => 22.4, 'city' => null],
+                $this->client()->current(33.89, 35.50),
+                "Nominatim $failure",
+            );
+        }
+    }
+
+    public function test_a_city_lookup_failure_is_logged_as_a_warning(): void
+    {
+        Log::spy();
         $this->cityStatus = 429;
-        Cache::flush();
-        $this->expectException(WeatherUnavailable::class);
+
         $this->client()->current(33.89, 35.50);
+
+        Log::shouldHaveReceived('warning')->once()->with('Nominatim weather request failed', ['status' => 429, 'error' => 'Too many requests']);
+    }
+
+    public function test_a_city_lookup_failure_is_not_cached(): void
+    {
+        $this->cityStatus = 429;
+        $this->assertNull($this->client()->current(33.89, 35.50)['city']);
+
+        // Nominatim is back a minute later: the city is asked again, the weather still comes from the cache.
+        $this->cityStatus = 200;
+        Carbon::setTestNow(Carbon::now()->addMinute());
+        $this->assertSame('Beirut', $this->client()->current(33.89, 35.50)['city']);
+
+        $this->assertSame(2, $this->sent('nominatim.openstreetmap.org'));
+        $this->assertSame(1, $this->sent('api.open-meteo.com'));
     }
 
     public function test_a_timeout_throws_weather_unavailable(): void

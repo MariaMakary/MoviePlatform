@@ -19,6 +19,8 @@ class WeatherSuggestionTest extends TestCase
 
     private bool $catalogDown = false;
 
+    private bool $cityDown = false;
+
     private array $requestedGenres = [];
 
     protected function setUp(): void
@@ -32,7 +34,9 @@ class WeatherSuggestionTest extends TestCase
             $url = $request->url();
 
             if (str_contains($url, 'nominatim')) {
-                return Http::response(['address' => ['city' => 'Beirut']]);
+                return $this->cityDown
+                    ? Http::response(['error' => 'Too many requests'], 429)
+                    : Http::response(['address' => ['city' => 'Beirut']]);
             }
 
             if (str_contains($url, 'open-meteo')) {
@@ -141,6 +145,17 @@ class WeatherSuggestionTest extends TestCase
         $this->weatherDown = true;
 
         $this->get('/api/suggestions/weather?lat=33.89&lon=35.5')->seeStatusCode(503)->seeJsonEquals(['message' => 'Weather is unavailable.']);
+    }
+
+    public function test_the_city_lookup_down_still_gives_the_weather_and_the_movies(): void
+    {
+        $this->cityDown = true;
+        $this->weatherCode = 61;
+
+        $this->get('/api/suggestions/weather?lat=33.89&lon=35.5')->seeStatusCode(200);
+
+        $this->assertSame(['condition' => 'rain', 'phrase' => 'Light rain', 'temp' => 18.5, 'city' => null], $this->body()['data']['weather']);
+        $this->assertCount(2, $this->body()['data']['movies']);
     }
 
     public function test_catalog_down_gives_503(): void

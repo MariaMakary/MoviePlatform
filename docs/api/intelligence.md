@@ -177,8 +177,9 @@ conditions, and asks Catalog's internal discover for the 10 most popular local m
 }
 ```
 
-`temp` is in °C. `city` is `null` when the place has no city, town or village (at sea, for example). `movies` are
-Catalog movie cards (`docs/api/catalog.md`), at most 10, and can be empty.
+`temp` is in °C. `city` is `null` when the place has no city, town or village (at sea, for example), and also when
+the city lookup fails: the weather and the movies still come back. `movies` are Catalog movie cards
+(`docs/api/catalog.md`), at most 10, and can be empty.
 
-**Errors:** `422` invalid `lat` or `lon` · `503` `"Weather is unavailable."` (the weather or city API failed) or
+**Errors:** `422` invalid `lat` or `lon` · `503` `"Weather is unavailable."` (the weather API failed) or
 `"Catalog is unavailable."`
