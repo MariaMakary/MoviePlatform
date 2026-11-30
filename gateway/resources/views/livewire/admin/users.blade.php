@@ -9,7 +9,7 @@
     $confirmation = $confirmations[$pendingAction ?? ''] ?? null;
 @endphp
 
-<x-admin.layout title="Users">
+<x-admin.layout title="Users" description="Block, unblock or delete accounts. Changes reach every service through Identity's events.">
     <div class="max-w-md">
         <label for="users-search" class="sr-only">Search users by name or email</label>
         <div class="relative">

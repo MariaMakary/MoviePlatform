@@ -1,32 +1,16 @@
-@props(['title'])
+@props(['title', 'description' => null])
 
-{{-- A new admin page: wrap its view in this component and add its link to $links. --}}
-@php
-    // The page's path, also during Livewire updates (their request goes to /livewire/update, so routeIs() is false).
-    $currentPath = trim(\Livewire\Livewire::originalPath(), '/');
-    $isCurrent = fn (string $route) => $currentPath === trim((string) parse_url(route($route), PHP_URL_PATH), '/');
-
-    $links = [
-        ['label' => 'Dashboard', 'href' => route('admin.dashboard'), 'active' => $isCurrent('admin.dashboard')],
-        ['label' => 'Movies', 'href' => route('admin.movies'), 'active' => $isCurrent('admin.movies')],
-        ['label' => 'Reviews', 'href' => route('admin.reviews'), 'active' => $isCurrent('admin.reviews')],
-        ['label' => 'Users', 'href' => route('admin.users'), 'active' => $isCurrent('admin.users')],
-    ];
-@endphp
-
-<div class="flex flex-col gap-6 md:flex-row md:gap-8">
-    <aside class="md:w-56 md:shrink-0">
-        <p class="mb-2 px-3 text-xs font-semibold tracking-wider text-subtle uppercase">Admin</p>
-        <nav class="flex gap-1 overflow-x-auto md:flex-col" aria-label="Admin">
-            @foreach ($links as $link)
-                <x-nav-link :href="$link['href']" :active="$link['active']">{{ $link['label'] }}</x-nav-link>
-            @endforeach
-        </nav>
-    </aside>
-
-    <div class="min-w-0 flex-1 space-y-6">
-        <h1 class="text-2xl font-bold text-fg">{{ $title }}</h1>
-
-        {{ $slot }}
+{{--
+    The heading of an admin page. The page itself uses #[Layout('layouts.admin')], which draws the top bar and the
+    sidebar (a new page: add its link to $links there).
+--}}
+<div class="space-y-6">
+    <div>
+        <h1 class="font-display text-[28px] leading-[1.05] font-bold text-fg md:text-[34px]">{{ $title }}</h1>
+        @if ($description)
+            <p class="mt-1 text-[15px] text-muted">{{ $description }}</p>
+        @endif
     </div>
+
+    {{ $slot }}
 </div>

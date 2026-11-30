@@ -1,4 +1,4 @@
-<x-admin.layout title="Movies">
+<x-admin.layout title="Movies" description="Import movies from TMDB, then edit or delete them in the catalog.">
     <section class="space-y-3 rounded-2xl border border-line bg-surface-1 p-5" aria-labelledby="import-title">
         <h2 id="import-title" class="text-sm font-semibold text-fg">Import from TMDB</h2>
         <form wire:submit="import" class="flex flex-wrap items-start gap-2">

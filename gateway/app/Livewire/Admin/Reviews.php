@@ -10,6 +10,7 @@ use App\Services\Clients\CatalogClient;
 use App\Services\Clients\EngagementClient;
 use App\Services\Clients\IdentityClient;
 use Illuminate\Contracts\View\View;
+use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -19,6 +20,7 @@ use Livewire\Component;
  * /admin/reviews: review moderation (1189), on Engagement's admin endpoints (1188). One Identity and one Catalog
  * bulk lookup per page for the authors' names and the movie titles.
  */
+#[Layout('layouts.admin')]
 #[Title('Reviews · Admin')]
 class Reviews extends Component
 {
