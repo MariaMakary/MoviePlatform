@@ -2,20 +2,188 @@ openapi: 3.0.3
 info:
   title: Social API
   version: 1.0.0
-  description: Follows, profiles, privacy, activity feed, movie nights and chat rooms. The contract is docs/api/social.md; this file matches it.
+  description: |
+    Follows, privacy, the activity feed, movie nights and chat rooms. The contract is docs/api/social.md; this file
+    matches it (task 1354).
+
+    **Try it out:** log in with POST /api/login on Identity's page (http://127.0.0.1:8001/docs/), copy `data.token`,
+    then press **Authorize** here and paste it. Guest routes work without a token.
+
+    Social stores only ids: users are Identity `users.id`, movies are Catalog `movies.id`. It never checks that they
+    exist; the Gateway loads names, avatars and movie cards with Identity's and Catalog's bulk lookups.
+    Every route has the common limit of 60 requests per minute per user (429 with Retry-After).
 servers:
   - url: http://127.0.0.1:8004
 tags:
   - name: Health
+  - name: Follows
+    description: A `{userId}` or `{id}` that is not a UUID answers 422 with `errors.user_id`.
+  - name: Privacy
+    description: What a user shows on their public profile. Every setting is true until the user saves their own choice.
   - name: Activity
+    description: |
+      Built from Engagement's events, never from its database: every rating, review, watch and public list becomes an
+      entry. A changed rating updates its entry and moves it up, an edited review updates its excerpt, every watch is a
+      new entry, private lists never appear. Blocked users disappear from every feed. An entry is shown to others only
+      when the author's privacy setting for its type is on: rating → show_ratings, review → show_reviews,
+      watched → show_history, list → show_lists.
+  - name: Movie nights
+    description: |
+      Only participants (the host and invited users, whatever their answer) can see a night: anyone else gets 404
+      "Movie night not found.", so nobody can tell it exists. An `{id}` that is not a UUID answers 404 "Not found.".
+  - name: Shortlist and voting
+    description: |
+      Participants who accepted propose movies and vote while the night is open; one vote per participant per night.
+      Order of checks: not a participant → 404, then the role → 403, then the night not open → 422
+      ("This movie night is no longer open."), then the fields. Every change is broadcast live as VotesUpdated on
+      private-movie-night.{id}.
+  - name: Chat rooms
+    description: |
+      One public room per movie, readable and writable by every logged-in user, created the first time it is opened
+      and named after the movie (Social asks Catalog). An `{id}` or `{movieId}` that is not a UUID answers 404.
+  - name: Admin
+    description: Admin token only; a normal user gets 403 "This action is unauthorized.".
 paths:
-  /api/users/active:
+  /api/health:
     get:
-      tags: [Activity]
-      summary: The most active users of the last 7 days (at most 8, not the caller, no blocked users)
+      tags: [Health]
+      summary: Checks the service's database and RabbitMQ connection
+      security: []
       responses:
         '200':
-          description: Most active first; ties by smaller user_id
+          description: Everything is ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example: {status: ok, service: social, database: ok, rabbitmq: ok}
+        '503':
+          description: The database or RabbitMQ is failing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example: {status: degraded, service: social, database: fail, rabbitmq: ok}
+
+  # Follows
+
+  /api/follow/{userId}:
+    parameters:
+      - $ref: '#/components/parameters/FollowedUserIdPath'
+    post:
+      tags: [Follows]
+      summary: The current user starts following a user
+      description: |
+        Publishes UserFollowed (`follower_name` is the `name` claim of the caller's token).
+        422 (`errors.user_id`): not a UUID, "You cannot follow yourself." or "You are already following this user.".
+      responses:
+        '201':
+          description: Now following
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Follow'
+              example:
+                data: {follower_id: 0193a7c0-1111-7aaa-8bbb-000000000001, following_id: 0193a7c0-2222-7aaa-8bbb-000000000002, created_at: '2026-11-03T18:20:00Z'}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      tags: [Follows]
+      summary: The current user stops following a user
+      description: Also 204 when they were not following.
+      responses:
+        '204':
+          description: Not following any more
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/users/{id}/followers:
+    get:
+      tags: [Follows]
+      summary: The users following a user, newest first
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          $ref: '#/components/responses/FollowList'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/users/{id}/following:
+    get:
+      tags: [Follows]
+      summary: The users a user follows, newest first
+      description: Same answer as /followers; `user_id` is the followed user.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          $ref: '#/components/responses/FollowList'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/users/{id}/follow-stats:
+    get:
+      tags: [Follows]
+      summary: Follower and following counts for a profile, and whether the caller follows the user
+      description: A valid token adds `is_following`; without one (or with an invalid one) it is `null`.
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+      responses:
+        '200':
+          description: The counts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      followers:
+                        type: integer
+                      following:
+                        type: integer
+                      is_following:
+                        type: boolean
+                        nullable: true
+              example:
+                data: {followers: 12, following: 5, is_following: true}
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/follow/status:
+    get:
+      tags: [Follows]
+      summary: Whether the caller follows each of the given users, in one query
+      description: For a page of people (followers list, people search), instead of one follow-stats call per row.
+      parameters:
+        - name: ids
+          in: query
+          required: true
+          description: Comma-separated user UUIDs, 1 to 100 (repeats allowed)
+          schema:
+            type: string
+          example: 0193a7c0-2222-7aaa-8bbb-000000000002,0193a7c0-3333-7aaa-8bbb-000000000003
+      responses:
+        '200':
+          description: One entry per id, in the same order as `ids`
           content:
             application/json:
               schema:
@@ -29,32 +197,681 @@ paths:
                         user_id:
                           type: string
                           format: uuid
+                        is_following:
+                          type: boolean
+              example:
+                data:
+                  - {user_id: 0193a7c0-2222-7aaa-8bbb-000000000002, is_following: true}
+                  - {user_id: 0193a7c0-3333-7aaa-8bbb-000000000003, is_following: false}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  # Privacy
+
+  /api/privacy:
+    get:
+      tags: [Privacy]
+      summary: The current user's settings
+      responses:
+        '200':
+          $ref: '#/components/responses/PrivacyData'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+    put:
+      tags: [Privacy]
+      summary: Replaces the current user's settings
+      description: 200 also on the first save, which creates the row.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [show_reviews, show_ratings, show_lists, show_history]
+              properties:
+                show_reviews:
+                  type: boolean
+                show_ratings:
+                  type: boolean
+                show_lists:
+                  type: boolean
+                show_history:
+                  type: boolean
+                  description: Watch history
+            example: {show_reviews: true, show_ratings: true, show_lists: true, show_history: false}
+      responses:
+        '200':
+          $ref: '#/components/responses/PrivacyData'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/users/{id}/privacy:
+    get:
+      tags: [Privacy]
+      summary: Another user's settings, for their public profile
+      description: An unknown user gets the defaults (Social does not check that a user exists).
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+      responses:
+        '200':
+          $ref: '#/components/responses/PrivacyData'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  # Activity
+
+  /api/feed:
+    get:
+      tags: [Activity]
+      summary: What the users the caller follows did, newest first
+      description: As each author's privacy allows. The caller's own activity is not in it. Get the movie cards with Catalog GET /api/movies?ids= and the authors with Identity GET /api/users?ids=.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          $ref: '#/components/responses/ActivityList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+
+  /api/users/{id}/activity:
+    get:
+      tags: [Activity]
+      summary: One user's activity for their profile, newest first
+      description: Others see what the user's privacy allows; the user sees all of their own (with their token).
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          $ref: '#/components/responses/ActivityList'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/users/active:
+    get:
+      tags: [Activity]
+      summary: The most active users of the last 7 days (at most 8)
+      description: Counts feed activities their privacy shows to others; blocked users and the caller are left out. Most active first; ties by smaller user_id. Not paginated.
+      responses:
+        '200':
+          description: Most active first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    maxItems: 8
+                    items:
+                      type: object
+                      properties:
+                        user_id:
+                          type: string
+                          format: uuid
                         activities:
                           type: integer
               example:
                 data:
-                  - user_id: 0193a7c0-2222-7aaa-8bbb-000000000002
-                    activities: 12
+                  - {user_id: 0193a7c0-2222-7aaa-8bbb-000000000002, activities: 12}
         '401':
           $ref: '#/components/responses/Unauthenticated'
-  /api/health:
+
+  # Movie nights
+
+  /api/movie-nights:
+    post:
+      tags: [Movie nights]
+      summary: Creates a movie night hosted by the caller
+      description: |
+        The caller is added as an `accepted` participant. Texts are trimmed; an empty description, location or
+        meeting_link is saved as null. 422: invalid fields, "The movie night must be in the future." (scheduled_at),
+        or "Give a location or a meeting link." (on both, when neither is given).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, scheduled_at]
+              properties:
+                title:
+                  type: string
+                  maxLength: 100
+                description:
+                  type: string
+                  nullable: true
+                  maxLength: 2000
+                scheduled_at:
+                  type: string
+                  format: date-time
+                  description: In the future; an offset (+02:00) is converted to UTC
+                location:
+                  type: string
+                  nullable: true
+                  maxLength: 255
+                  description: Required without meeting_link
+                meeting_link:
+                  type: string
+                  nullable: true
+                  maxLength: 255
+                  description: Required without location; an http or https URL without line breaks
+            example: {title: Friday sci-fi, scheduled_at: '2026-12-11T19:00:00Z', meeting_link: 'https://meet.example.com/abc'}
+      responses:
+        '201':
+          $ref: '#/components/responses/MovieNightData'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
     get:
-      tags: [Health]
-      summary: Checks the service's database and RabbitMQ connection
-      security: []
+      tags: [Movie nights]
+      summary: The caller's movie nights, hosted and invited (any answer), soonest first
+      description: Past nights are included.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
       responses:
         '200':
-          description: Everything is ok
+          description: One page of nights
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Health'
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MovieNight'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+              example:
+                data:
+                  - {id: 0193a7d3-8888-7aaa-8bbb-000000000600, host_id: 0193a7c0-2222-7aaa-8bbb-000000000002, title: Friday sci-fi, description: null, scheduled_at: '2026-11-07T19:00:00Z', location: Maria's place, meeting_link: null, status: open, winner_movie_id: null, my_status: pending, created_at: '2026-11-03T18:00:00Z'}
+                meta: {current_page: 1, last_page: 1, total: 1}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+
+  /api/movie-nights/{id}:
+    get:
+      tags: [Movie nights]
+      summary: One movie night with its participants, candidates and votes
+      description: For participants only.
+      parameters:
+        - $ref: '#/components/parameters/MovieNightIdPath'
+      responses:
+        '200':
+          $ref: '#/components/responses/MovieNightData'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/movie-nights/{id}/invites:
+    post:
+      tags: [Movie nights]
+      summary: The host invites users to an open movie night
+      description: |
+        Each new user becomes a `pending` participant. The host and users already invited (whatever their answer) are
+        skipped without an error, so the same list sent twice changes nothing. Publishes one MovieNightInviteSent per
+        new participant. 403 "Only the host can invite people." · 422 "This movie night is no longer open." ·
+        422 `errors.user_ids` (missing, empty, more than 20) or `errors.user_ids.<position>` (not a UUID, repeated).
+      parameters:
+        - $ref: '#/components/parameters/MovieNightIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_ids]
+              properties:
+                user_ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  uniqueItems: true
+                  description: Identity user ids, no id twice (in any letter case)
+                  items:
+                    type: string
+                    format: uuid
+            example: {user_ids: [0193a7c0-2222-7aaa-8bbb-000000000002, 0193a7c0-3333-7aaa-8bbb-000000000003]}
+      responses:
+        '200':
+          $ref: '#/components/responses/MovieNightData'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/movie-nights/{id}/rsvp:
+    patch:
+      tags: [Movie nights]
+      summary: An invited user accepts or declines
+      description: |
+        The answer can be changed while the night is open; each change sets `responded_at`. Sending the answer already
+        given changes nothing and publishes nothing; otherwise publishes MovieNightInviteAnswered.
+        404 also for the caller not invited · 422 "The host is always going." · 422 "This movie night is no longer
+        open." · 422 `errors.status`.
+      parameters:
+        - $ref: '#/components/parameters/MovieNightIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [accepted, declined]
+            example: {status: accepted}
+      responses:
+        '200':
+          $ref: '#/components/responses/MovieNightData'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/movie-nights/{id}/finalize:
+    post:
+      tags: [Movie nights]
+      summary: The host closes the vote
+      description: |
+        The winner is the candidate with the most votes. On a tie (a shortlist without votes is a tie too) the host
+        sends the `candidate_id` of one of the tied candidates. Sets status `finalized` and `winner_movie_id`. Social
+        asks Catalog for the winner's title before saving: if Catalog is down, nothing changes (503).
+        Publishes MovieNightFinalized. 403 "Only the host can finalize the movie night." · 422 "This movie night is no
+        longer open." · 422 "Add a movie to the shortlist first." · 422 `errors.candidate_id`: not a UUID, "It is a
+        tie: choose one of the movies with the most votes." or "Choose one of the movies with the most votes." ·
+        422 "The winning movie is no longer in the catalog." · 503 "Catalog is unavailable.".
+      parameters:
+        - $ref: '#/components/parameters/MovieNightIdPath'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                candidate_id:
+                  type: string
+                  format: uuid
+                  nullable: true
+                  description: Required on a tie; when sent, one of the candidates with the most votes
+            example: {candidate_id: 0193a7d4-1111-7aaa-8bbb-000000000700}
+      responses:
+        '200':
+          $ref: '#/components/responses/MovieNightData'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
         '503':
-          description: The database or RabbitMQ is failing
+          $ref: '#/components/responses/CatalogUnavailable'
+
+  /api/movie-nights/{id}/cancel:
+    post:
+      tags: [Movie nights]
+      summary: The host cancels an open night
+      description: |
+        Status becomes `cancelled`; invites, RSVP, candidates, votes, finalize and cancel are then refused (422). No
+        event. 403 "Only the host can cancel the movie night." · 422 "This movie night is no longer open.".
+      parameters:
+        - $ref: '#/components/parameters/MovieNightIdPath'
+      responses:
+        '200':
+          $ref: '#/components/responses/MovieNightData'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  # Shortlist and voting
+
+  /api/movie-nights/{id}/candidates:
+    post:
+      tags: [Shortlist and voting]
+      summary: Adds a movie to the shortlist
+      description: |
+        For a participant who accepted (the host included). The new candidate has `votes: 0`. Broadcasts VotesUpdated.
+        403 "Accept the invitation first." · 422 "This movie night is no longer open." · 422 `errors.movie_id`: missing,
+        not a UUID, or "This movie is already on the shortlist.".
+      parameters:
+        - $ref: '#/components/parameters/MovieNightIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [movie_id]
+              properties:
+                movie_id:
+                  type: string
+                  format: uuid
+                  description: Catalog movie id, not already on this night's shortlist
+            example: {movie_id: 0193a7c1-3333-7aaa-8bbb-000000000100}
+      responses:
+        '201':
+          $ref: '#/components/responses/MovieNightData'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/movie-nights/{id}/candidates/{candidateId}:
+    delete:
+      tags: [Shortlist and voting]
+      summary: Removes a movie from the shortlist, with its votes
+      description: |
+        Those voters can vote again. Broadcasts VotesUpdated. 403 "Only the host or the person who added this movie can
+        remove it." · 404 "Candidate not found." (unknown, or a candidate of another night) · 422 "This movie night is
+        no longer open.".
+      parameters:
+        - $ref: '#/components/parameters/MovieNightIdPath'
+        - name: candidateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          $ref: '#/components/responses/MovieNightData'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/movie-nights/{id}/votes:
+    post:
+      tags: [Shortlist and voting]
+      summary: Casts the caller's vote, or moves it to another candidate
+      description: |
+        For a participant who accepted (the host included). Voting for the candidate already chosen changes nothing
+        and broadcasts nothing; otherwise broadcasts VotesUpdated. 403 "Accept the invitation first." · 422 "This movie
+        night is no longer open." · 422 `errors.candidate_id`: missing, not a UUID, or "This movie is not on the
+        shortlist of this movie night.".
+      parameters:
+        - $ref: '#/components/parameters/MovieNightIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [candidate_id]
+              properties:
+                candidate_id:
+                  type: string
+                  format: uuid
+            example: {candidate_id: 0193a7d4-1111-7aaa-8bbb-000000000700}
+      responses:
+        '200':
+          $ref: '#/components/responses/MovieNightData'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  # Chat rooms
+
+  /api/rooms:
+    get:
+      tags: [Chat rooms]
+      summary: Every room, the one with the latest message first
+      description: Rooms without messages come last, newest first; their `last_message_at` is null.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: One page of rooms
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Health'
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Room'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+              example:
+                data:
+                  - {id: 0193a7e0-1111-7aaa-8bbb-000000000800, movie_id: 0193a7c1-3333-7aaa-8bbb-000000000100, name: Inception, last_message_at: '2026-11-15T12:00:00Z', created_at: '2026-11-14T09:00:00Z'}
+                meta: {current_page: 1, last_page: 1, total: 1}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+
+  /api/rooms/by-movie/{movieId}:
+    get:
+      tags: [Chat rooms]
+      summary: The room of a movie, created if it does not exist yet
+      description: |
+        Opening it again (by anyone) gives the same room. Catalog is only called when the room is created.
+        404 "Movie not found." (Catalog does not have the movie) · 503 "Catalog is unavailable." (only when the room did
+        not exist yet).
+      parameters:
+        - name: movieId
+          in: path
+          required: true
+          description: Catalog movies.id
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The room
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Room'
+              example:
+                data: {id: 0193a7e0-1111-7aaa-8bbb-000000000800, movie_id: 0193a7c1-3333-7aaa-8bbb-000000000100, name: Inception, last_message_at: null, created_at: '2026-11-14T09:00:00Z'}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/CatalogUnavailable'
+
+  /api/rooms/{id}/messages:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The room id
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [Chat rooms]
+      summary: The messages of a room, 50 at a time, oldest first inside the answer
+      description: |
+        A cursor instead of page numbers (new messages arrive all the time). Without `before`: the latest 50. To load
+        older ones, send `meta.before` from the last answer. `meta.has_more` is false (and `before` null) when there is
+        nothing older. 404 "Room not found." · 422 `errors.before`: not a UUID, or "This message is not in this room.".
+      parameters:
+        - name: before
+          in: query
+          description: The id of a message of this room
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Up to 50 messages, oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Message'
+                  meta:
+                    type: object
+                    properties:
+                      has_more:
+                        type: boolean
+                      before:
+                        type: string
+                        format: uuid
+                        nullable: true
+              example:
+                data:
+                  - {id: 0193a7e1-1111-7aaa-8bbb-000000000900, room_id: 0193a7e0-1111-7aaa-8bbb-000000000800, user_id: 0193a7c0-2222-7aaa-8bbb-000000000002, body: What an ending!, created_at: '2026-11-15T12:00:00Z'}
+                meta: {has_more: true, before: 0193a7e1-1111-7aaa-8bbb-000000000900}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    post:
+      tags: [Chat rooms]
+      summary: Sends a message to the room
+      description: The body is trimmed before it is saved. Broadcasts MessageSent on private-room.{id} once saved. 404 "Room not found." · 422 `errors.body`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body:
+                  type: string
+                  maxLength: 1000
+                  description: Not only spaces
+            example: {body: What an ending!}
+      responses:
+        '201':
+          description: The message
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Message'
+              example:
+                data: {id: 0193a7e1-1111-7aaa-8bbb-000000000900, room_id: 0193a7e0-1111-7aaa-8bbb-000000000800, user_id: 0193a7c0-2222-7aaa-8bbb-000000000002, body: What an ending!, created_at: '2026-11-15T12:00:00Z'}
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  # Admin
+
+  /api/stats:
+    get:
+      tags: [Admin]
+      summary: Numbers for the admin dashboard
+      description: Grouped queries on every call, no cache. The activity of blocked users counts too. User ids are Identity ids.
+      responses:
+        '200':
+          description: The numbers
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      activity_per_day:
+                        type: array
+                        description: Exactly 30 entries, the last 30 UTC days with today, oldest first; feed activities created that day (0 when none)
+                        items:
+                          type: object
+                          properties:
+                            date:
+                              type: string
+                              format: date
+                            count:
+                              type: integer
+                      follows:
+                        type: integer
+                      movie_nights:
+                        type: object
+                        properties:
+                          created:
+                            type: integer
+                          finalized:
+                            type: integer
+                      messages_last_7_days:
+                        type: integer
+                        description: Chat messages sent in the last 7 × 24 hours
+                      most_active_users:
+                        type: array
+                        description: Top 10 by feed activities of all time, most first; ties by smaller user_id
+                        items:
+                          type: object
+                          properties:
+                            user_id:
+                              type: string
+                              format: uuid
+                            activities:
+                              type: integer
+              example:
+                data:
+                  activity_per_day: [{date: '2026-10-20', count: 0}, {date: '2026-10-21', count: 4}, {date: '2026-11-18', count: 7}]
+                  follows: 58
+                  movie_nights: {created: 9, finalized: 4}
+                  messages_last_7_days: 31
+                  most_active_users: [{user_id: 0193a7c0-1111-7aaa-8bbb-000000000001, activities: 42}]
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -65,6 +882,46 @@ components:
       type: apiKey
       in: header
       name: X-Service-Token
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PerPage:
+      name: per_page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    UserIdPath:
+      name: id
+      in: path
+      required: true
+      description: Identity users.id
+      schema:
+        type: string
+        format: uuid
+    FollowedUserIdPath:
+      name: userId
+      in: path
+      required: true
+      description: Identity users.id of the user to follow or unfollow
+      schema:
+        type: string
+        format: uuid
+    MovieNightIdPath:
+      name: id
+      in: path
+      required: true
+      description: The movie night id
+      schema:
+        type: string
+        format: uuid
   schemas:
     Health:
       type: object
@@ -103,6 +960,188 @@ components:
           type: integer
         total:
           type: integer
+    Follow:
+      type: object
+      properties:
+        follower_id:
+          type: string
+          format: uuid
+        following_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+    Privacy:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        show_reviews:
+          type: boolean
+          default: true
+        show_ratings:
+          type: boolean
+          default: true
+        show_lists:
+          type: boolean
+          default: true
+        show_history:
+          type: boolean
+          default: true
+          description: Watch history
+    Activity:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+          description: Who did it
+        type:
+          type: string
+          enum: [rating, review, watched, list]
+        subject_id:
+          type: string
+          format: uuid
+          description: The Engagement rating, review or list id; the movie id for a watch
+        movie_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: null for a list
+        data:
+          type: object
+          description: 'rating: {score}, review: {excerpt} (first 280 characters), watched: {watched_at}, list: {title}'
+        created_at:
+          type: string
+          format: date-time
+          description: When it happened; for a changed rating, the last change
+    MovieNight:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        host_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        scheduled_at:
+          type: string
+          format: date-time
+        location:
+          type: string
+          nullable: true
+          description: At least one of location and meeting_link is set
+        meeting_link:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [open, finalized, cancelled]
+        winner_movie_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Set when the night is finalized
+        my_status:
+          type: string
+          enum: [pending, accepted, declined]
+          description: The caller's answer (the host is accepted)
+        created_at:
+          type: string
+          format: date-time
+    MovieNightDetail:
+      allOf:
+        - $ref: '#/components/schemas/MovieNight'
+        - type: object
+          properties:
+            participants:
+              type: array
+              description: In the order they were invited, the host first
+              items:
+                type: object
+                properties:
+                  user_id:
+                    type: string
+                    format: uuid
+                  status:
+                    type: string
+                    enum: [pending, accepted, declined]
+                  is_host:
+                    type: boolean
+                  responded_at:
+                    type: string
+                    format: date-time
+                    nullable: true
+            candidates:
+              type: array
+              description: The shortlist, in the order the movies were proposed
+              items:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  movie_id:
+                    type: string
+                    format: uuid
+                  added_by:
+                    type: string
+                    format: uuid
+                  votes:
+                    type: integer
+            votes_cast:
+              type: integer
+            my_vote:
+              type: string
+              format: uuid
+              nullable: true
+              description: The candidate id the caller voted for, null before voting
+    Room:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        movie_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: The movie's title
+        last_message_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+    Message:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        room_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        body:
+          type: string
+        created_at:
+          type: string
+          format: date-time
   responses:
     Unauthenticated:
       description: Missing, invalid or expired token
@@ -110,23 +1149,113 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+          example: {message: Unauthenticated.}
     Forbidden:
-      description: Authenticated but not allowed
+      description: Authenticated but not allowed (the message says why, see the operation)
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+          example: {message: Only the host can invite people.}
     NotFound:
-      description: The resource does not exist
+      description: The resource does not exist, or the caller may not see it
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+          example: {message: Movie night not found.}
     ValidationFailed:
-      description: Validation failed or a business rule is broken
+      description: Validation failed or a business rule is broken (see the operation)
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+          example: {message: The given data was invalid., errors: {user_id: [You cannot follow yourself.]}}
+    CatalogUnavailable:
+      description: Catalog is down, so nothing was changed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example: {message: Catalog is unavailable.}
+    FollowList:
+      description: One page of users, newest first
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    user_id:
+                      type: string
+                      format: uuid
+                    followed_at:
+                      type: string
+                      format: date-time
+              meta:
+                $ref: '#/components/schemas/Meta'
+          example:
+            data:
+              - {user_id: 0193a7c0-3333-7aaa-8bbb-000000000003, followed_at: '2026-11-03T18:20:00Z'}
+            meta: {current_page: 1, last_page: 1, total: 1}
+    PrivacyData:
+      description: The settings
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                $ref: '#/components/schemas/Privacy'
+          example:
+            data: {user_id: 0193a7c0-1111-7aaa-8bbb-000000000001, show_reviews: true, show_ratings: true, show_lists: true, show_history: false}
+    ActivityList:
+      description: One page of activity, newest first
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Activity'
+              meta:
+                $ref: '#/components/schemas/Meta'
+          example:
+            data:
+              - {id: 0193a7d3-8888-7aaa-8bbb-000000000600, user_id: 0193a7c0-2222-7aaa-8bbb-000000000002, type: review, subject_id: 0193a7d1-6666-7aaa-8bbb-000000000400, movie_id: 0193a7c1-3333-7aaa-8bbb-000000000100, data: {excerpt: Loved the ending, the soundtrack is amazing.}, created_at: '2026-11-16T11:00:00Z'}
+            meta: {current_page: 1, last_page: 1, total: 1}
+    MovieNightData:
+      description: The movie night with its participants, shortlist and votes
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                $ref: '#/components/schemas/MovieNightDetail'
+          example:
+            data:
+              id: 0193a7d3-8888-7aaa-8bbb-000000000600
+              host_id: 0193a7c0-1111-7aaa-8bbb-000000000001
+              title: Friday sci-fi
+              description: null
+              scheduled_at: '2026-11-07T19:00:00Z'
+              location: null
+              meeting_link: https://meet.example.com/abc
+              status: open
+              winner_movie_id: null
+              my_status: accepted
+              created_at: '2026-11-03T18:00:00Z'
+              participants:
+                - {user_id: 0193a7c0-1111-7aaa-8bbb-000000000001, status: accepted, is_host: true, responded_at: '2026-11-03T18:00:00Z'}
+              candidates: []
+              votes_cast: 0
+              my_vote: null
 security:
   - bearerAuth: []
