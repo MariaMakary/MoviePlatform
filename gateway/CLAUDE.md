@@ -211,9 +211,15 @@ All in `App\Livewire\Admin`, inside `<x-admin.layout>` (how to add one: "Admin p
 
 - **Dashboard** (`/admin`, 1269): the `GET /api/stats` of Identity, Engagement and Social, plus Catalog's
   `genre-counts` with Engagement's `movie_counts`. Each block has its own `fromService` section, so a stopped service
-  only empties its own cards, charts and tables. Charts: `@include('livewire.admin.partials.chart', [...])` with
-  `{type: line|bar|doughnut, labels, values}`; the view calls `window.mountAdminChart($el)` from `x-init`, which loads
-  Chart.js only on that page.
+  only empties its own cards, charts and tables. Charts: `@include('livewire.admin.partials.chart', [...])` with `id`,
+  `title`, optional `subtitle`, `empty`, `unavailable` and `chart` = `{type: line|bar|doughnut, labels, values}`; the
+  view calls `window.mountAdminChart($el)` from `x-init`, which loads Chart.js only on that page (1347):
+  - **line** (daily counts): straight segments (`tension: 0`, never smoothed: a curve shows values that aren't in the
+    data) with a point per day, and the period's total next to the title;
+  - **doughnut**: also `colors` (theme token names, one per slice, each slice its own colour) and `unit`; the total sits
+    in the middle and every slice's count and percentage are written next to it, never colour alone;
+  - every chart shows a placeholder of its size until it is drawn, and has no entrance animation with reduced motion
+    (`prefersReducedMotion()` from `resources/js/motion.js`). Colours come from the theme tokens (`--color-*`).
 - **Movies** (`/admin/movies`): Catalog's admin endpoints; edit and delete in `x-modal`s; every change flashes and
   redirects to the same search and page.
 - **Reviews** (`/admin/reviews`): Engagement's admin endpoints; hide, unhide and delete through one `x-modal`
