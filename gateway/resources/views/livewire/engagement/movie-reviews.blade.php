@@ -22,10 +22,12 @@
             <form wire:submit="write" class="space-y-3 rounded-2xl border border-line bg-surface-1 p-4">
                 <label for="review-body" class="block text-sm font-medium text-fg">Your review</label>
                 <textarea id="review-body" wire:model="body" rows="3" maxlength="2000" required placeholder="What did you think? (10 to 2000 characters)"
+                          @if ($errors->hasAny(['body', 'movie_id'])) aria-invalid="true" aria-describedby="review-body-error" @endif
                           @class(['block w-full rounded-lg border bg-surface-1 px-3 py-2 text-sm text-fg placeholder-subtle focus:ring-[1.5px] focus:ring-neon-rose/75 focus:outline-none',
                                   'border-line-strong' => ! $errors->hasAny(['body', 'movie_id']), 'border-neon-rose' => $errors->hasAny(['body', 'movie_id'])])></textarea>
-                @error('body') <p class="text-sm text-neon-rose">{{ $message }}</p> @enderror
-                @error('movie_id') <p class="text-sm text-neon-rose">{{ $message }}</p> @enderror
+                @if ($errors->hasAny(['body', 'movie_id']))
+                    <p id="review-body-error" class="text-sm text-neon-rose">{{ $errors->first('body') ?: $errors->first('movie_id') }}</p>
+                @endif
                 <div class="flex justify-end">
                     <x-button type="submit" size="sm" wire:loading.attr="disabled" wire:target="write">Post review</x-button>
                 </div>
@@ -63,8 +65,10 @@
                             <form wire:submit="saveEdit('{{ $review['id'] }}')" class="mt-3 space-y-2">
                                 <label for="review-edit" class="sr-only">Edit your review</label>
                                 <textarea id="review-edit" wire:model="editBody" rows="3" maxlength="2000" required
-                                          class="block w-full rounded-lg border border-line bg-surface-1 px-3 py-2 text-sm text-fg focus:ring-[1.5px] focus:ring-neon-rose/75 focus:outline-none"></textarea>
-                                @error('editBody') <p class="text-sm text-neon-rose">{{ $message }}</p> @enderror
+                                          @error('editBody') aria-invalid="true" aria-describedby="review-edit-error" @enderror
+                                          @class(['block w-full rounded-lg border bg-surface-1 px-3 py-2 text-sm text-fg focus:ring-[1.5px] focus:ring-neon-rose/75 focus:outline-none',
+                                                  'border-line' => ! $errors->has('editBody'), 'border-neon-rose' => $errors->has('editBody')])></textarea>
+                                @error('editBody') <p id="review-edit-error" class="text-sm text-neon-rose">{{ $message }}</p> @enderror
                                 <div class="flex justify-end gap-2">
                                     <x-button variant="ghost" size="sm" wire:click="cancelEditing">Cancel</x-button>
                                     <x-button type="submit" size="sm" wire:loading.attr="disabled" wire:target="saveEdit">Save</x-button>

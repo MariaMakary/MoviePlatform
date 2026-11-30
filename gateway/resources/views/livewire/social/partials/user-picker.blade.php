@@ -4,7 +4,7 @@
         <div class="relative mt-1">
             <input id="invite-search" type="search" wire:model.live.debounce.300ms="search" x-on:keydown.enter.prevent autocomplete="off" maxlength="100"
                    placeholder="Search by name" @disabled(count($invitees) >= $maxInvitees)
-                   @error('invitees') aria-invalid="true" aria-describedby="invitees-error" @enderror
+                   @if ($errors->has('invitees') || $errors->has('user_ids')) aria-invalid="true" aria-describedby="invitees-error" @endif
                    class="block w-full rounded-lg border border-line-strong bg-surface-1 py-2 pl-3 pr-10 text-sm text-fg placeholder-subtle transition focus:ring-[1.5px] focus:ring-neon-rose/75 focus:outline-none disabled:opacity-50">
             <x-search-spinner target="search" />
         </div>
@@ -47,6 +47,7 @@
         </ul>
     @endif
 
-    @error('invitees') <p id="invitees-error" class="text-sm text-neon-rose">{{ $message }}</p> @enderror
-    @error('user_ids') <p class="text-sm text-neon-rose">{{ $message }}</p> @enderror
+    @if ($errors->has('invitees') || $errors->has('user_ids'))
+        <p id="invitees-error" class="text-sm text-neon-rose">{{ $errors->first('invitees') ?: $errors->first('user_ids') }}</p>
+    @endif
 </div>
