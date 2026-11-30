@@ -28,22 +28,22 @@
         update() {
             if (! this.overlay) return;
             const backdrop = document.querySelector('[data-header-backdrop]');
-            this.solid = ! backdrop || backdrop.getBoundingClientRect().bottom <= this.$refs.header.offsetHeight;
+            this.solid = ! backdrop || window.scrollY > 8;
         },
      }"
      x-init="update()" x-on:scroll.window.throttle.50ms="update()" x-on:resize.window.debounce.100ms="update()"
      x-on:keydown.escape.window="menu = false; sheet = false">
     <header x-ref="header" :data-solid="solid.toString()" data-solid="{{ $overlay ? 'false' : 'true' }}"
             @class(['group/header inset-x-0 top-0 z-40 border-b transition-colors duration-200', 'fixed' => $overlay, 'sticky border-line bg-jet' => ! $overlay])
-            @if ($overlay) :class="solid ? 'border-line bg-jet' : 'border-transparent bg-linear-to-b from-jet/90 to-jet/0'" @endif>
+            @if ($overlay) :class="solid ? 'border-line bg-jet' : 'border-transparent bg-linear-to-b from-jet/90 to-jet/0 bg-origin-border'" @endif>
         <nav class="page-container flex h-[4.25rem] items-center gap-6 md:gap-9" aria-label="Main">
             <x-logo />
 
-            <div class="hidden items-center gap-6 md:flex lg:gap-7">
+            <div class="hidden items-center gap-5 md:flex lg:gap-6">
                 @foreach ($links as $link)
                     <a href="{{ $link['href'] }}" @if ($link['active']) aria-current="page" @endif
                        @class([
-                           'inline-flex min-h-11 items-center gap-2 font-display text-[17px] font-semibold tracking-[0.02em] whitespace-nowrap transition hover:text-fg focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-cerulean-light focus-visible:outline-none',
+                           'inline-flex min-h-11 items-center gap-2 font-display text-[15px] font-semibold tracking-[0.01em] whitespace-nowrap transition hover:text-fg focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-cerulean-light focus-visible:outline-none',
                            'text-fg' => $link['active'],
                            'text-fg/70' => ! $link['active'],
                        ])>

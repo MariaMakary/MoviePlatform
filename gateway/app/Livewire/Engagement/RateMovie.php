@@ -13,9 +13,9 @@ use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
- * Average rating of a movie, and 1–5 stars for the logged-in user's own score. On the movie page (1340) the average is
- * shown by RatingSummary instead (`show-average` false) and, below sm, the stars open from a star button in the
- * bottom action bar (`in-bar`). Each saved rating dispatches `movie-rated`, so the summary reloads.
+ * Average rating of a movie, and 1–5 stars for the logged-in user's own score. On the movie page the average is shown
+ * by RatingSummary instead (`show-average` false) and the stars are the "Your rating" card (`card`: 52 px stars, a live
+ * "4 / 5 · Really good" label, a link to the review form). Each saved rating dispatches `movie-rated`.
  */
 class RateMovie extends Component
 {
@@ -32,6 +32,11 @@ class RateMovie extends Component
 
     #[Locked]
     public bool $inBar = false;
+
+    #[Locked]
+    public bool $card = false;
+
+    public const WORDS = ['Awful', 'Not for me', 'Fine', 'Really good', 'Loved it'];
 
     public ?string $error = null;
 

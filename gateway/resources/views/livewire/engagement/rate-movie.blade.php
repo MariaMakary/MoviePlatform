@@ -4,6 +4,48 @@
     $myScore = $summary['my_score'] ?? null;
 @endphp
 
+@if ($card)
+<section aria-labelledby="your-rating-title" class="rounded-2xl border border-line bg-surface-1 p-5 sm:p-6">
+<div class="space-y-3.5" wire:key="rating-card-{{ $myScore ?? 0 }}"
+     x-data="{ hover: 0, score: {{ $myScore ?? 0 }}, words: {{ \Illuminate\Support\Js::from(\App\Livewire\Engagement\RateMovie::WORDS) }} }">
+    <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 id="your-rating-title" class="text-xl font-bold text-fg">Your rating</h2>
+        @if ($loggedIn && ! $this->isUnavailable('rating'))
+            <p class="text-sm text-muted" aria-live="polite"
+               x-text="hover ? hover + ' / 5 · ' + words[hover - 1] : (score ? 'You rated it ' + score + ' / 5 · ' + words[score - 1] : 'Not rated yet')">
+                {{ $myScore ? 'You rated it '.$myScore.' / 5 · '.\App\Livewire\Engagement\RateMovie::WORDS[$myScore - 1] : 'Not rated yet' }}
+            </p>
+        @endif
+    </div>
+
+    @if ($this->isUnavailable('rating'))
+        <x-service-unavailable :service="$unavailable['rating']" :retry="true" compact />
+    @elseif ($loggedIn)
+        <div class="flex flex-wrap gap-1.5" role="group" aria-label="Rate from 1 to {{ $maxScore }} stars" @mouseleave="hover = 0">
+            @for ($i = 1; $i <= $maxScore; $i++)
+                <button type="button"
+                        wire:click="rate({{ $i }})" @click="score = {{ $i }}" wire:loading.attr="disabled" wire:target="rate"
+                        @mouseenter="hover = {{ $i }}" @focus="hover = {{ $i }}" @blur="hover = 0"
+                        aria-label="{{ $i }} {{ Str::plural('star', $i) }}, {{ \App\Livewire\Engagement\RateMovie::WORDS[$i - 1] }}"
+                        aria-pressed="{{ $myScore === $i ? 'true' : 'false' }}"
+                        class="inline-flex h-13 w-13 items-center justify-center rounded-xl bg-surface-2 ring-1 ring-line transition hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-cerulean focus-visible:outline-none disabled:opacity-50"
+                        :class="(hover || score) >= {{ $i }} ? 'text-neon-rose' : 'text-line-strong'">
+                    <x-icons.star class="h-7 w-7" />
+                </button>
+            @endfor
+        </div>
+        <a href="#reviews-section" class="inline-flex min-h-11 items-center text-sm font-semibold text-cerulean-light hover:underline">Write a review</a>
+    @else
+        <x-button variant="secondary" wire:click="logIn" wire:target="logIn">Log in to rate</x-button>
+    @endif
+
+    @if ($error)
+        <p role="alert" class="text-sm text-neon-rose">{{ $error }}</p>
+    @endif
+</div>
+</section>
+@else
+
 <div class="inline-flex flex-col items-start gap-1" @if ($inBar) x-data="{ open: false }" x-on:click.outside="open = false" x-on:keydown.escape.window="open = false" @endif>
     @if ($inBar)
         {{-- Phones (1340): a star button in the bottom bar opens the stars above it. --}}
@@ -62,3 +104,4 @@
         <p role="alert" class="text-xs text-neon-rose">{{ $error }}</p>
     @endif
 </div>
+@endif

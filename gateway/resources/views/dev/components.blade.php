@@ -48,7 +48,7 @@
                 <h1 class="text-4xl font-bold text-fg">Display 39</h1>
                 <h2 class="text-3xl font-semibold text-fg">Display 31</h2>
                 <h3 class="text-2xl font-semibold text-fg">Display 25</h3>
-                <p class="text-base text-fg">Body 16, Instrument Sans</p>
+                <p class="text-base text-fg">Body 16, Figtree</p>
             </div>
         </section>
 

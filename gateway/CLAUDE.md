@@ -129,9 +129,10 @@ resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js
   `relative` wrapper.
 - **Section states** (`docs/design/mockups/README.md`): a section with nothing to show depends on what the user can do
   about it.
-  - **Hide** an empty section the user can't act on: trailer, cast, in lists, similar movies.
+  - **Hide** an empty section the user can't act on: trailer, cast, in lists, similar movies, and "Recommended for
+    you" on Home (no picks yet = no section; Intelligence or Catalog down still shows the notice).
   - **Show a short empty state with an action** (`<x-empty-state>` with a button) for main features the user can start:
-    watchlist, feed, recommendations, first movie night.
+    watchlist, feed, first movie night (the "Upcoming" list on `/movie-nights`).
   - **Always show the one-line notice** (`<x-service-unavailable>`) when the section's service is down, in that
     section only.
   - **While loading**, a placeholder the same size as the content (no shimmer with reduced motion).
@@ -153,7 +154,7 @@ resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js
   | `warn` | "No movies yet" and "Not answered" |
 
   Every other button on the screen is `variant="secondary"` (blue) or `ghost`. Titles (`h1`–`h3`) use the display
-  font Saira Semi Condensed automatically (`font-display`); everything else stays Instrument Sans.
+  font Bricolage Grotesque automatically (`font-display`); everything else is Figtree (both from Bunny Fonts in `partials/head`).
 - Full-page Livewire components use `layouts/app.blade.php` automatically (`config/livewire.php`); set the tab title
   with `#[Title('…')]`. Flash messages: `session()->flash('success' | 'error' | 'info', '…')`, shown by `x-flash` in the
   layout as a toast at the top right (1363). Success and info close by themselves after 4 seconds, with a thin bar

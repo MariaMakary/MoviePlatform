@@ -34,6 +34,9 @@ class WatchlistButton extends Component
     #[Locked]
     public bool $primary = false;
 
+    #[Locked]
+    public bool $secondary = false;
+
     public ?string $error = null;
 
     public function render(AuthSession $auth, EngagementClient $engagement): View

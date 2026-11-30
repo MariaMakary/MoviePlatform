@@ -41,7 +41,9 @@
         <section aria-labelledby="upcoming-title" class="space-y-3.5">
             <h2 id="upcoming-title" class="text-2xl font-bold text-fg">Upcoming</h2>
             @if ($upcoming->isEmpty())
-                <p class="text-sm text-muted">Nothing planned yet.</p>
+                <x-empty-state title="Nothing planned yet" description="Pick a date, invite friends and vote on what to watch.">
+                    <x-button :href="route('movie-nights.create')" variant="secondary">Plan a movie night</x-button>
+                </x-empty-state>
             @else
                 <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     @foreach ($upcoming as $night)

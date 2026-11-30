@@ -1,4 +1,4 @@
-<section id="reviews-section" aria-labelledby="reviews-title" class="space-y-4">
+<section id="reviews-section" aria-labelledby="reviews-title" class="scroll-mt-24 space-y-4">
     <div>
         <h2 id="reviews-title" class="text-2xl font-bold text-fg sm:text-3xl">Reviews</h2>
         <p class="text-sm text-muted">
@@ -29,7 +29,7 @@
                     <p id="review-body-error" class="text-sm text-neon-rose">{{ $errors->first('body') ?: $errors->first('movie_id') }}</p>
                 @endif
                 <div class="flex justify-end">
-                    <x-button type="submit" size="sm" wire:loading.attr="disabled" wire:target="write">Post review</x-button>
+                    <x-button type="submit" variant="secondary" wire:loading.attr="disabled" wire:target="write">Post review</x-button>
                 </div>
             </form>
         @endif
@@ -71,7 +71,7 @@
                                 @error('editBody') <p id="review-edit-error" class="text-sm text-neon-rose">{{ $message }}</p> @enderror
                                 <div class="flex justify-end gap-2">
                                     <x-button variant="ghost" size="sm" wire:click="cancelEditing">Cancel</x-button>
-                                    <x-button type="submit" size="sm" wire:loading.attr="disabled" wire:target="saveEdit">Save</x-button>
+                                    <x-button type="submit" variant="secondary" size="sm" wire:loading.attr="disabled" wire:target="saveEdit">Save</x-button>
                                 </div>
                             </form>
                         @else

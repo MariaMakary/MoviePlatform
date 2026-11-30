@@ -30,8 +30,9 @@ Tasks without a row (1329, 1359, 1360, 1361, 1362) change behaviour, not layout:
 ## Rules shown in the mockups
 
 - **One pink button per screen** (the main action); blue is for links, focus, selected states and "your vote".
-- **Section states:** hide an empty section the user can't act on (trailer, cast, in lists, similar movies); show a
-  short empty state with a button for features the user can start (watchlist, recommendations, first movie night);
+- **Section states:** hide an empty section the user can't act on (trailer, cast, in lists, similar movies, Home's
+  "Recommended for you" before any picks); show a short empty state with a button for features the user can start
+  (watchlist, first movie night);
   always show the one-line notice when a service is down; placeholders the same size as the content while loading.
 - **Header:** transparent over the backdrop on home and the movie page, solid after scrolling and on every other page.
 - **Phones:** bottom tab bar (Home, Nights, Lists, People, You); on the movie page the actions move to a bar at the

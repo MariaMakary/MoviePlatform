@@ -1,5 +1,5 @@
 <div>
-    @if ($loggedIn)
+    @if ($loggedIn && ($items !== [] || $this->isUnavailable('recommendations') || $this->isUnavailable('movies')))
         <section aria-labelledby="recommended-title" class="space-y-4">
             <div>
                 <h2 id="recommended-title" class="text-2xl font-bold text-fg sm:text-3xl">Recommended for you</h2>
@@ -10,10 +10,6 @@
                 <x-service-unavailable :service="$unavailable['recommendations']" :retry="true" />
             @elseif ($this->isUnavailable('movies'))
                 <x-service-unavailable :service="$unavailable['movies']" :retry="true" />
-            @elseif ($items === [])
-                <x-empty-state title="No picks yet" description="Rate a few movies to get picks.">
-                    <x-button :href="route('search')" variant="ghost">Find movies to rate</x-button>
-                </x-empty-state>
             @else
                 <x-movie-row label="Recommended for you">
                     @foreach ($items as $item)

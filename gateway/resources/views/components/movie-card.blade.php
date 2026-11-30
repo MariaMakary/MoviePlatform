@@ -43,14 +43,14 @@
             @endif
 
             @if ($rating > 0)
-                <span class="absolute top-2 left-2 inline-flex h-6.5 items-center gap-1 rounded-lg bg-jet/85 px-2 text-[13px] font-semibold text-fg"
+                <span class="absolute top-[9px] left-2 inline-flex h-6.5 items-center gap-1 rounded-lg bg-jet/85 px-2 text-[13px] font-semibold text-fg"
                       aria-label="TMDB rating {{ number_format($rating, 1) }} out of 10">
                     <x-icons.star class="h-3.5 w-3.5 text-neon-rose" />
                     <span aria-hidden="true">{{ number_format($rating, 1) }}</span>
                 </span>
             @else
                 {{-- No TMDB votes yet (1327): TMDB sends 0, which would read as a terrible score. --}}
-                <span class="absolute top-2 left-2 inline-flex h-6.5 items-center rounded-lg bg-jet/85 px-2 text-xs font-semibold text-cerulean-light"
+                <span class="absolute top-[9px] left-2 inline-flex h-6.5 items-center rounded-lg bg-jet/85 px-2 text-xs font-semibold text-cerulean-light"
                       title="No TMDB votes yet">New</span>
             @endif
         </div>
@@ -67,7 +67,7 @@
 
     {{-- Outside the link: a button can't sit inside an <a>. --}}
     @if ($showBookmark)
-        <div class="absolute top-1.5 right-1.5">
+        <div class="absolute top-0 right-0.5">
             <livewire:engagement.watchlist-button :movie-id="$movie['id']" :in-watchlist="$watchlist[$movie['id']] ?? null" :compact="true"
                                                   :key="'bookmark-'.$bookmarkKey.$movie['id']" />
         </div>
