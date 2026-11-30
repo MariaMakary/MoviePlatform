@@ -3,6 +3,7 @@
 namespace App\Livewire\Intelligence;
 
 use App\Exceptions\ServiceRequestException;
+use App\Livewire\Concerns\LoadsWatchlistState;
 use App\Livewire\Concerns\WithServiceFallback;
 use App\Services\Clients\IntelligenceClient;
 use Illuminate\Contracts\View\View;
@@ -11,6 +12,7 @@ use Livewire\Component;
 
 class WeatherRow extends Component
 {
+    use LoadsWatchlistState;
     use WithServiceFallback;
 
     #[Locked]
@@ -45,6 +47,7 @@ class WeatherRow extends Component
 
         return view('livewire.intelligence.weather-row', [
             'suggestion' => $suggestion,
+            'watchlist' => $this->watchlistFor($suggestion['movies'] ?? []),
             'fallbackCity' => CinemaMap::FALLBACK['name'],
         ]);
     }

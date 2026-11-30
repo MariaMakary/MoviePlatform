@@ -3,6 +3,7 @@
 namespace App\Livewire\Engagement;
 
 use App\Exceptions\ServiceUnavailable;
+use App\Livewire\Concerns\LoadsWatchlistState;
 use App\Livewire\Concerns\WithServiceFallback;
 use App\Services\AuthSession;
 use App\Services\Clients\CatalogClient;
@@ -13,6 +14,7 @@ use Livewire\Component;
 
 class ListPage extends Component
 {
+    use LoadsWatchlistState;
     use WithServiceFallback;
 
     #[Locked]
@@ -57,6 +59,7 @@ class ListPage extends Component
         return view('livewire.engagement.list-page', [
             'list' => $list,
             'movies' => $movies,
+            'watchlist' => $this->watchlistFor($movies),
             'isOwner' => $list !== null && $list['user_id'] === ($auth->user()['id'] ?? null),
         ])->title($list['title'] ?? 'List');
     }

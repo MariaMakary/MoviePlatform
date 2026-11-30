@@ -57,7 +57,7 @@
         <x-movie-row label="Perfect for this weather">
             @foreach ($suggestion['movies'] as $movie)
                 <x-movie-row.item wire:key="weather-{{ $movie['id'] }}">
-                    <x-movie-card :movie="$movie" :href="route('movies.show', $movie['id'])" />
+                    <x-movie-card :movie="$movie" :href="route('movies.show', $movie['id'])" :watchlist="$watchlist" />
                 </x-movie-row.item>
             @endforeach
         </x-movie-row>

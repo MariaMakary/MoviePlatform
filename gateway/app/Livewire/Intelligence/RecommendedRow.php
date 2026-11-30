@@ -3,6 +3,7 @@
 namespace App\Livewire\Intelligence;
 
 use App\Exceptions\ServiceRequestException;
+use App\Livewire\Concerns\LoadsWatchlistState;
 use App\Livewire\Concerns\WithServiceFallback;
 use App\Services\AuthSession;
 use App\Services\Clients\CatalogClient;
@@ -12,6 +13,7 @@ use Livewire\Component;
 
 class RecommendedRow extends Component
 {
+    use LoadsWatchlistState;
     use WithServiceFallback;
 
     public function placeholder(): string
@@ -23,8 +25,11 @@ class RecommendedRow extends Component
     {
         $user = $auth->user();
 
+        $items = $user === null ? [] : $this->recommended($intelligence, $catalog, $user['id']);
+
         return view('livewire.intelligence.recommended-row', [
-            'items' => $user === null ? [] : $this->recommended($intelligence, $catalog, $user['id']),
+            'items' => $items,
+            'watchlist' => $this->watchlistFor(array_column($items, 'card')),
             'loggedIn' => $user !== null,
         ]);
     }

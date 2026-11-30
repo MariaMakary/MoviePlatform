@@ -27,7 +27,8 @@
         <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
             @foreach ($movies as $movie)
                 <div wire:key="watchlist-{{ $movie['id'] }}" class="space-y-2">
-                    <x-movie-card :movie="$movie" :href="route('movies.show', $movie['id'])" />
+                    {{-- Every movie here is in the watchlist: the Remove button below does the bookmark's job. --}}
+                    <x-movie-card :movie="$movie" :href="route('movies.show', $movie['id'])" :bookmark="false" />
                     <x-button variant="ghost" size="sm" class="w-full"
                               wire:click="remove('{{ $movie['id'] }}')" wire:loading.attr="disabled" wire:target="remove('{{ $movie['id'] }}')">
                         Remove

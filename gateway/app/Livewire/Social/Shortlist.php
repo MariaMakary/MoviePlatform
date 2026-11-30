@@ -4,6 +4,7 @@ namespace App\Livewire\Social;
 
 use App\Exceptions\ServiceRequestException;
 use App\Exceptions\ServiceUnavailable;
+use App\Livewire\Concerns\LoadsWatchlistState;
 use App\Livewire\Concerns\WithServiceFallback;
 use App\Services\AuthSession;
 use App\Services\Clients\CatalogClient;
@@ -18,6 +19,7 @@ use MoviePlatform\Common\MovieNights\ParticipantStatus;
 
 class Shortlist extends Component
 {
+    use LoadsWatchlistState;
     use WithServiceFallback;
 
     public const MIN_SEARCH_LENGTH = 2;
@@ -68,6 +70,7 @@ class Shortlist extends Component
 
         return view('livewire.social.shortlist', [
             'night' => $night,
+            'watchlist' => $this->watchlistFor($cards->values()->all()),
             'candidates' => $candidates->map(fn (array $candidate) => [
                 ...$candidate,
                 'card' => $cards->get($candidate['movie_id']),
