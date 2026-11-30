@@ -68,6 +68,16 @@ resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js
   keeps the current token until it expires. After changing the user's name, call `app(AuthSession::class)->refresh()`;
   after changing only the avatar, `updateUser($user)` with Identity's answer (the token has no avatar). The profile page
   (`/profile`, `App\Livewire\Auth\Profile`) redirects to itself after each save, so the navbar shows the change at once.
+- **Social login** (1152): "Continue with Google / GitHub" (`livewire.auth.partials.social-buttons`, on login and
+  register, one per `App\Enums\SocialProvider`) links to `/auth/{provider}` (`Auth\SocialLoginController`), which
+  moves the browser to `APP_URL`'s host if needed, puts a random nonce in the session and sends it with that nonce to
+  Identity's `/api/auth/{provider}/redirect` at `IDENTITY_PUBLIC_URL` (`localhost:8001`, the host Google and GitHub
+  call back: `IDENTITY_URL` is for server calls only). Identity binds the one-time code to the nonce and comes back to
+  `/auth/callback?code=…`, which exchanges it with `IdentityClient::exchange($code, $nonce)` using the session's nonce
+  (pulled, so once) and calls `AuthSession::start()` like a normal login. A code made for another browser session is
+  refused by Identity, so a link carrying someone else's code can't log you into their account. The JWT is never
+  in a URL. Failures go to `/login?error=blocked|cancelled|no_email|expired`, shown by `Login::mount()` from
+  `App\Enums\SocialLoginError`.
 - **Logout:** `POST /logout` (route `logout`) clears the session. The token is not revoked: it expires on its own.
 - **Graceful fallback:** a section whose service is down shows `<x-service-unavailable/>`; the page never crashes.
   In a Livewire component, `use WithServiceFallback` and load data **in `render()`** (so "Try again" reloads it):

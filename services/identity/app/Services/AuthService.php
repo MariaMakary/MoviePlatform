@@ -42,9 +42,9 @@ class AuthService
         return $this->tokens->issue($user);
     }
 
-    public function exchange(string $code): IssuedToken
+    public function exchange(string $code, string $nonce): IssuedToken
     {
-        $userId = $this->codes->redeem($code);
+        $userId = $this->codes->redeem($code, $nonce);
         $user = $userId === null ? null : User::find($userId);
 
         if ($user === null) {

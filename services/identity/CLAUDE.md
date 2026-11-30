@@ -51,8 +51,9 @@ Payloads and rules: `docs/events.md`.
   transaction, links only a verified email, and refuses a blocked user before linking anything. It throws
   `SocialLoginFailed` with a `SocialLoginError` (`blocked`, `cancelled`, `no_email`), which `SocialLoginController`
   turns into `GATEWAY_URL/login?error=…`. A successful login redirects to `GATEWAY_URL/auth/callback?code=…`: the code
-  comes from `LoginCodeService` (64 random characters in the cache for 60 seconds, `Cache::pull` so it works once) and
-  `AuthService::exchange()` turns it into a token. Never put the JWT in a URL. Stateless mode skips Socialite's own
+  comes from `LoginCodeService` (64 random characters in the cache for 60 seconds, bound to the Gateway's `nonce`
+  from `/redirect`, kept with the `state`; `Cache::pull` so it works once) and `AuthService::exchange($code, $nonce)`
+  turns it into a token only with the same `nonce`. Never put the JWT in a URL. Stateless mode skips Socialite's own
   `state` check, so the redirect sets a random `state` in an `oauth_state` cookie and the callback compares it with
   `hash_equals` (no match = `cancelled`): without it, a link carrying someone else's code would log a victim into
   that account (login CSRF). Tests mock the Socialite `Factory` and

@@ -18,6 +18,11 @@ class IdentityClient extends BaseClient
         return $this->post('/api/login', ['email' => $email, 'password' => $password])['data'];
     }
 
+    public function exchange(string $code, string $nonce): array
+    {
+        return $this->post('/api/auth/exchange', ['code' => $code, 'nonce' => $nonce])['data'];
+    }
+
     /** Public profiles (id, name, avatar…) in batches of 100 ids, from task 1145; unknown ids are skipped. */
     public function users(array $ids): array
     {

@@ -129,9 +129,12 @@ directly, never through the Gateway's HTTP client. The JWT never appears in a UR
 one-time code, and the Gateway exchanges it server-side.
 
 ```
-Gateway button → GET /api/auth/{provider}/redirect → Google/GitHub → GET /api/auth/{provider}/callback
-  → GATEWAY_URL/auth/callback?code=… → Gateway calls POST /api/auth/exchange → session
+Gateway button → Gateway /auth/{provider} → GET /api/auth/{provider}/redirect → Google/GitHub
+  → GET /api/auth/{provider}/callback → GATEWAY_URL/auth/callback?code=… → Gateway calls POST /api/auth/exchange → session
 ```
+
+The browser must reach Identity on the host of its `APP_URL` (`localhost:8001`, the callback registered with Google
+and GitHub), or the `oauth_state` cookie is lost: the Gateway links there through `IDENTITY_PUBLIC_URL`.
 
 `{provider}` is `google` or `github` (anything else is `404`).
 
@@ -140,8 +143,18 @@ Gateway button → GET /api/auth/{provider}/redirect → Google/GitHub → GET /
 Redirects the browser (`302`) to the provider's consent page. Google asks for `openid profile email`, GitHub for
 `user:email`. A random `state` (40 characters) goes to the provider and into an `oauth_state` cookie (HttpOnly,
 SameSite=Lax, path `/api/auth`, 10 minutes), so a callback only works in the browser that started the login.
+The Gateway's `nonce` is kept in Redis with that `state` and the one-time code is bound to it, so only the Gateway
+session that started the login can redeem the code (`POST /api/auth/exchange`).
 
 **Who:** guest (a browser link, not an API call)
+
+**Query**
+
+| Field | Type | Rules |
+|---|---|---|
+| `nonce` | string | required, 32–100 letters and digits, random per login, kept in the Gateway session |
+
+**Errors:** `422` missing or invalid `nonce` · `404` unknown provider
 
 ### GET /api/auth/{provider}/callback
 
@@ -175,11 +188,12 @@ Redis), so it works only once, and expires after **60 seconds**.
 | Field | Type | Rules |
 |---|---|---|
 | `code` | string | required, max 100 |
+| `nonce` | string | required, the same `nonce` the Gateway sent to `/redirect` (32–100 letters and digits) |
 
 **Response** `200`, same body as login
 
-**Errors:** `401` `"Invalid or expired code."` (unknown, already used or older than 60 seconds) · `403`
-`"Account blocked."` · `422` no `code`
+**Errors:** `401` `"Invalid or expired code."` (unknown, already used, older than 60 seconds, or made for another
+`nonce`: the code is deleted anyway) · `403` `"Account blocked."` · `422` no `code`, or a missing or invalid `nonce`
 
 ## Profile
 

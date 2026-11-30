@@ -8,6 +8,7 @@ class ExchangeCodeRequest
     {
         return [
             'code' => ['required', 'string', 'max:100'],
+            'nonce' => SocialRedirectRequest::NONCE,
         ];
     }
 }

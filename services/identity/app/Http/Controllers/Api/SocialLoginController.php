@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Enums\SocialProvider;
 use App\Exceptions\SocialLoginFailed;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\SocialRedirectRequest;
 use App\Services\SocialLoginService;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -15,7 +16,9 @@ class SocialLoginController extends Controller
 
     public function redirect(Request $request, string $provider): RedirectResponse
     {
-        return $this->social->redirect(SocialProvider::from($provider), $request);
+        $data = $this->validate($request, SocialRedirectRequest::rules());
+
+        return $this->social->redirect(SocialProvider::from($provider), $request, $data['nonce']);
     }
 
     public function callback(Request $request, string $provider): RedirectResponse
