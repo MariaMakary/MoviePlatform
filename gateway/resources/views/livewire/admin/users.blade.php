@@ -35,7 +35,23 @@
         @else
             <p class="text-sm text-muted">{{ number_format($total) }} {{ Str::plural('user', $total) }}</p>
 
-            <div class="relative overflow-x-auto rounded-2xl border border-line">
+            @php
+                // Each user once, for the table (from sm) and the cards (phones): the admin's own row has no actions.
+                $rows = array_map(function (array $user) use ($ownId) {
+                    $name = Js::from($user['name']);
+                    $toggle = $user['is_blocked'] ? 'unblock' : 'block';
+
+                    return $user + [
+                        'isMe' => $user['id'] === $ownId,
+                        'actions' => $user['id'] === $ownId ? [] : [
+                            [ucfirst($toggle), 'ghost', "confirm('{$toggle}', '{$user['id']}', {$name})"],
+                            ['Delete', 'danger-ghost', "confirm('delete', '{$user['id']}', {$name})"],
+                        ],
+                    ];
+                }, $users);
+            @endphp
+
+            <div class="relative hidden overflow-x-auto rounded-[14px] border border-line sm:block">
                 <table class="w-full min-w-[48rem] text-left text-sm">
                     <thead class="border-b border-line bg-surface-1 text-xs tracking-wider text-muted uppercase">
                         <tr>
@@ -48,50 +64,61 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-line">
-                        @foreach ($users as $user)
-                            @php($isMe = $user['id'] === $ownId)
+                        @foreach ($rows as $user)
                             <tr wire:key="admin-user-{{ $user['id'] }}">
                                 <td class="px-4 py-3">
                                     <a href="{{ route('users.show', $user['id']) }}" class="flex items-center gap-3 text-fg hover:text-fg hover:underline" title="Open the public profile">
                                         <x-avatar :name="$user['name']" :src="$user['avatar']" size="sm" />
-                                        <span class="truncate font-medium">{{ $user['name'] }}@if ($isMe) <span class="font-normal text-muted">(you)</span>@endif</span>
+                                        <span class="truncate font-medium">{{ $user['name'] }}@if ($user['isMe']) <span class="font-normal text-muted">(you)</span>@endif</span>
                                     </a>
                                 </td>
                                 <td class="px-4 py-3 text-muted">{{ $user['email'] }}</td>
                                 <td class="px-4 py-3">
                                     @if ($user['role'] === 'admin')
-                                        <span class="rounded-full bg-cerulean/15 px-2 py-0.5 text-xs font-medium text-cerulean-light ring-1 ring-cerulean/30">Admin</span>
+                                        <x-pill tone="final">Admin</x-pill>
                                     @else
-                                        <span class="text-xs text-muted">User</span>
+                                        <span class="text-muted">User</span>
                                     @endif
                                 </td>
                                 <td class="px-4 py-3">
-                                    @if ($user['is_blocked'])
-                                        <span class="rounded-full bg-neon-rose/15 px-2 py-0.5 text-xs font-medium text-pink-200 ring-1 ring-neon-rose/30">Blocked</span>
-                                    @else
-                                        <span class="text-xs text-muted">Active</span>
-                                    @endif
+                                    @include('livewire.admin.partials.user-status', ['blocked' => $user['is_blocked']])
                                 </td>
                                 <td class="px-4 py-3 whitespace-nowrap text-muted">
                                     <x-date :value="$user['created_at']" format="j M Y" />
                                 </td>
                                 <td class="px-4 py-3">
-                                    @unless ($isMe)
-                                        <div class="flex justify-end gap-2">
-                                            @if ($user['is_blocked'])
-                                                <x-button variant="ghost" size="sm" wire:click="confirm('unblock', '{{ $user['id'] }}', {{ Js::from($user['name']) }})">Unblock</x-button>
-                                            @else
-                                                <x-button variant="ghost" size="sm" wire:click="confirm('block', '{{ $user['id'] }}', {{ Js::from($user['name']) }})">Block</x-button>
-                                            @endif
-                                            <x-button variant="danger" size="sm" wire:click="confirm('delete', '{{ $user['id'] }}', {{ Js::from($user['name']) }})">Delete</x-button>
-                                        </div>
-                                    @endunless
+                                    @include('livewire.admin.partials.row-actions', ['actions' => $user['actions'], 'card' => false])
                                 </td>
                             </tr>
                         @endforeach
                     </tbody>
                 </table>
             </div>
+
+            {{-- Phones: one card per user, its actions as full-width buttons (1348). --}}
+            <ul class="space-y-3 sm:hidden">
+                @foreach ($rows as $user)
+                    <li wire:key="admin-user-card-{{ $user['id'] }}" class="space-y-3 rounded-[14px] border border-line bg-surface-1 p-4">
+                        <a href="{{ route('users.show', $user['id']) }}" class="flex items-center gap-3">
+                            <x-avatar :name="$user['name']" :src="$user['avatar']" size="md" />
+                            <span class="min-w-0">
+                                <span class="block truncate font-semibold text-fg">{{ $user['name'] }}@if ($user['isMe']) <span class="text-sm font-normal text-muted">(you)</span>@endif</span>
+                                <span class="block truncate text-sm text-muted">{{ $user['email'] }}</span>
+                            </span>
+                        </a>
+                        <div class="flex flex-wrap items-center gap-2 text-sm text-muted">
+                            @if ($user['role'] === 'admin')
+                                <x-pill tone="final">Admin</x-pill>
+                            @endif
+                            @include('livewire.admin.partials.user-status', ['blocked' => $user['is_blocked']])
+                            <span>Joined <x-date :value="$user['created_at']" format="j M Y" /></span>
+                        </div>
+                        @if ($user['actions'])
+                            @include('livewire.admin.partials.row-actions', ['actions' => $user['actions'], 'card' => true])
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
 
             @if ($lastPage > 1)
                 <nav class="flex items-center justify-between text-sm text-muted" aria-label="Pagination">

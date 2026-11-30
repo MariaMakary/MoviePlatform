@@ -227,6 +227,13 @@ All in `App\Livewire\Admin`, inside `<x-admin.layout>` (how to add one: "Admin p
 
 Reviews and Users go back to the last page that still has rows when an action empties the current one.
 
+Lists on phones (1348): Users, Reviews and Movies build their rows once in the view (`$rows`, with each row's
+`actions` as `[label, variant, wire:click]`), then show them as a table from `sm` (`hidden sm:block`) and as one card
+per row below it (`sm:hidden`). Both use `livewire.admin.partials.row-actions` (small buttons in the table,
+full-width 44 px buttons side by side on a card) and the same status partials (`user-status`, `review-status`,
+`movie-tags`, all `<x-pill>`), so a change is made once. A destructive action in a row is `variant="danger-ghost"`
+(rose text and border); the solid `danger` stays for the confirmation in the modal.
+
 ## Rate limits
 
 - Every web request (pages and Livewire updates) goes through `throttle:web`: `config('throttle.web')` per logged-in
