@@ -1,5 +1,5 @@
 {{-- The movie card used everywhere (task 1339, mockup: docs/design/mockups/components-desktop.jpg).
-     - rating top-left
+     - rating top-left; "New" when TMDB has no votes yet (vote_average 0 or null, task 1327)
      - bookmark top-right, from the page's watchlist state (LoadsWatchlistState): a guest's goes to /login and back;
        a logged-in user's shows once its state is known. :bookmark="false" hides it (e.g. the watchlist page).
        Give :bookmark-key a prefix when the same movie can appear twice in one component.
@@ -18,7 +18,7 @@
     $poster = $movie['poster_url'] ?? \App\Services\TmdbImage::url($movie['poster_path'] ?? null, $posterSize);
     $year = $movie['year'] ?? (isset($movie['release_date']) ? substr($movie['release_date'], 0, 4) : null);
     $releaseDate = $showReleaseDate ? ($movie['release_date'] ?? null) : null;
-    $rating = $movie['vote_average'] ?? null;
+    $rating = (float) ($movie['vote_average'] ?? 0);
     $tag = $href ? 'a' : 'div';
     $loggedIn = app(\App\Services\AuthSession::class)->check();
     $showBookmark = $bookmark && (! $loggedIn || array_key_exists($movie['id'], $watchlist));
@@ -36,12 +36,16 @@
                 </div>
             @endif
 
-            @if ($rating !== null)
+            @if ($rating > 0)
                 <span class="absolute top-2 left-2 inline-flex h-6.5 items-center gap-1 rounded-lg bg-jet/85 px-2 text-[13px] font-semibold text-fg"
                       aria-label="TMDB rating {{ number_format($rating, 1) }} out of 10">
                     <x-icons.star class="h-3.5 w-3.5 text-neon-rose" />
                     <span aria-hidden="true">{{ number_format($rating, 1) }}</span>
                 </span>
+            @else
+                {{-- No TMDB votes yet (1327): TMDB sends 0, which would read as a terrible score. --}}
+                <span class="absolute top-2 left-2 inline-flex h-6.5 items-center rounded-lg bg-jet/85 px-2 text-xs font-semibold text-cerulean-light"
+                      title="No TMDB votes yet">New</span>
             @endif
         </div>
 

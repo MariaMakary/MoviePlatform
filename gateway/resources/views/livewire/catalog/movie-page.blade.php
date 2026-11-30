@@ -38,12 +38,16 @@
                             @if ($runtime)
                                 <span aria-hidden="true">·</span><span>{{ $runtime }}</span>
                             @endif
-                            @if ($movie['vote_average'] !== null)
+                            @if ((float) ($movie['vote_average'] ?? 0) > 0)
                                 <span aria-hidden="true">·</span>
                                 <span class="inline-flex items-center gap-1 font-semibold text-fg" aria-label="TMDB rating {{ number_format($movie['vote_average'], 1) }} out of 10">
                                     <x-icons.star class="h-4 w-4 text-neon-rose" />
                                     <span aria-hidden="true">{{ number_format($movie['vote_average'], 1) }}<span class="font-normal text-muted">/10</span></span>
                                 </span>
+                            @else
+                                {{-- No TMDB votes yet (1327): never ★ 0.0. --}}
+                                <span aria-hidden="true">·</span>
+                                <span class="rounded-md bg-surface-2 px-2 py-0.5 text-xs font-semibold text-cerulean-light" title="No TMDB votes yet">New</span>
                             @endif
                         </p>
                     </div>
