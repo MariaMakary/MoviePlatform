@@ -56,7 +56,11 @@
 
                 <p class="text-sm text-muted">
                     @if ($status === MovieNightStatus::Finalized)
-                        Movie chosen@if ($winnerTitle): <span class="font-semibold text-fg">{{ $winnerTitle }}</span>@endif
+                        @if ($winnerTitle)
+                            Movie chosen: <span class="font-semibold text-fg">{{ $winnerTitle }}</span>
+                        @else
+                            Movie chosen
+                        @endif
                     @elseif ($status === MovieNightStatus::Cancelled)
                         Cancelled by the host
                     @elseif ($noMovies)
