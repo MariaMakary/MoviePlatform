@@ -30,6 +30,10 @@ class WatchlistButton extends Component
     #[Locked]
     public bool $compact = false;
 
+    /** The movie page's one pink button (1340): 48 px tall, full width in the phone action bar. */
+    #[Locked]
+    public bool $primary = false;
+
     public ?string $error = null;
 
     public function render(AuthSession $auth, EngagementClient $engagement): View

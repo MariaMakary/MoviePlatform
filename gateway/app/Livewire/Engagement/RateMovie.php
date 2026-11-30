@@ -12,7 +12,11 @@ use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
-/** Average rating of a movie, and 1–5 stars for the logged-in user's own score. */
+/**
+ * Average rating of a movie, and 1–5 stars for the logged-in user's own score. On the movie page (1340) the average is
+ * shown by RatingSummary instead (`show-average` false) and, below sm, the stars open from a star button in the
+ * bottom action bar (`in-bar`). Each saved rating dispatches `movie-rated`, so the summary reloads.
+ */
 class RateMovie extends Component
 {
     use RedirectsGuestsToLogin;
@@ -22,6 +26,12 @@ class RateMovie extends Component
 
     #[Locked]
     public string $movieId;
+
+    #[Locked]
+    public bool $showAverage = true;
+
+    #[Locked]
+    public bool $inBar = false;
 
     public ?string $error = null;
 
@@ -62,6 +72,7 @@ class RateMovie extends Component
         }
 
         $this->error = null;
+        $this->dispatch('movie-rated', movieId: $this->movieId);
 
         return null;
     }

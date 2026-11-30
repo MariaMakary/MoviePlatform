@@ -1,6 +1,6 @@
 <section id="reviews-section" aria-labelledby="reviews-title" class="space-y-4">
     <div>
-        <h2 id="reviews-title" class="text-xl font-bold text-fg sm:text-2xl">Reviews</h2>
+        <h2 id="reviews-title" class="text-2xl font-bold text-fg sm:text-3xl">Reviews</h2>
         <p class="text-sm text-muted">
             What people think of this movie.@if (! $this->isUnavailable('reviews') && $total > 0) {{ $total }} {{ Str::plural('review', $total) }}.@endif
         </p>

@@ -1,12 +1,12 @@
 <div>
     @if ($this->isUnavailable('lists'))
-        <section class="space-y-3 rounded-2xl border border-line bg-surface-1 p-4" aria-labelledby="in-lists-heading">
-            <h2 id="in-lists-heading" class="text-lg font-semibold text-fg">In lists</h2>
+        <section class="space-y-3 rounded-2xl border border-line bg-surface-1 p-5" aria-labelledby="in-lists-heading">
+            <h2 id="in-lists-heading" class="text-xl font-bold text-fg">In lists</h2>
             <x-service-unavailable :service="$unavailable['lists']" :retry="true" compact />
         </section>
     @elseif ($lists !== [])
-        <section class="rounded-2xl border border-line bg-surface-1 p-4" aria-labelledby="in-lists-heading">
-            <h2 id="in-lists-heading" class="text-lg font-semibold text-fg">
+        <section class="rounded-2xl border border-line bg-surface-1 p-5" aria-labelledby="in-lists-heading">
+            <h2 id="in-lists-heading" class="text-xl font-bold text-fg">
                 In lists
                 @if ($total > count($lists))
                     <span class="text-sm font-normal text-muted">({{ number_format($total) }})</span>

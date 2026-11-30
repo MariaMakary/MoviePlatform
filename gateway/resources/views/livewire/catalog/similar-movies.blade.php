@@ -1,6 +1,6 @@
 <section id="similar-section" class="space-y-4" aria-labelledby="similar-title">
     <div>
-        <h2 id="similar-title" class="text-xl font-bold text-fg">Similar movies</h2>
+        <h2 id="similar-title" class="text-2xl font-bold text-fg sm:text-3xl">Similar movies</h2>
         <p class="text-sm text-muted">If you liked this one.</p>
     </div>
 

@@ -34,6 +34,10 @@ class MarkWatchedButton extends Component
     #[Locked]
     public bool $compact = false;
 
+    /** The movie page's action row (1340): 48 px tall, only the icon on phones (the bottom bar). */
+    #[Locked]
+    public bool $inBar = false;
+
     /** The day picked in the modal, in the display timezone (Y-m-d). */
     public string $date = '';
 
