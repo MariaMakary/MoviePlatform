@@ -192,7 +192,8 @@ class MovieService
 
     /**
      * The local movies for TMDB list results (`['movie' => […], 'genre_tmdb_ids' => […]]`), in the same order.
-     * A movie seen for the first time is created from the list data, without an extra TMDB call.
+     * A movie seen for the first time is created from the list data, without an extra TMDB call. A movie already saved
+     * takes the list's current rating, so cards never show the rating from its first import (unless an admin edited it).
      */
     public function ensureLocal(array $results): Collection
     {
@@ -204,12 +205,24 @@ class MovieService
 
             if (! $movies->has($tmdbId)) {
                 $movies->put($tmdbId, $this->createFromList($result));
+            } else {
+                $this->refreshRating($movies->get($tmdbId), $result['movie']['vote_average'] ?? null);
             }
         }
 
         return (new EloquentCollection(
             collect($tmdbIds)->unique()->map(fn (int $tmdbId) => $movies->get($tmdbId))->values()->all()
         ))->load('genres');
+    }
+
+    /** No rating in the list (null) leaves the saved one; an unchanged rating writes nothing. */
+    private function refreshRating(Movie $movie, ?float $voteAverage): void
+    {
+        if ($movie->is_edited || $voteAverage === null || (float) $movie->vote_average === $voteAverage) {
+            return;
+        }
+
+        $movie->update(['vote_average' => $voteAverage]);
     }
 
     private function createFromList(array $result): Movie
