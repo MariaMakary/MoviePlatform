@@ -1,0 +1,135 @@
+/* Cinema map (task 1341, mockups cinemas-desktop.jpg and cinemas-phone.jpg): Leaflet in the Cinema dark tokens. */
+
+.cinema-map .leaflet-container {
+    background: var(--color-jet);
+    font: inherit;
+}
+
+/* Numbered pins: blue (cerulean); the selected cinema's is pink and larger. */
+.cinema-pin {
+    display: grid;
+    place-items: center;
+}
+
+.cinema-pin span {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border: 2px solid var(--color-jet);
+    border-radius: 50% 50% 50% 0;
+    background: var(--color-cerulean);
+    transform: rotate(-45deg);
+    transition: width 0.15s, height 0.15s;
+}
+
+.cinema-pin b {
+    transform: rotate(45deg);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.cinema-pin.is-selected {
+    z-index: 1000 !important;
+}
+
+.cinema-pin.is-selected span {
+    width: 40px;
+    height: 40px;
+    background: var(--color-neon-rose);
+}
+
+.cinema-pin.is-selected b {
+    color: var(--color-jet);
+    font-size: 15px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cinema-pin span {
+        transition: none;
+    }
+}
+
+/* The selected cinema's card */
+.cinema-map .leaflet-popup-content-wrapper,
+.cinema-map .leaflet-popup-tip {
+    background: var(--color-surface-2);
+    color: var(--color-fg);
+    box-shadow: 0 10px 30px rgb(0 0 0 / 0.5);
+}
+
+.cinema-map .leaflet-popup-content-wrapper {
+    border: 1px solid var(--color-line);
+    border-radius: 12px;
+}
+
+.cinema-map .leaflet-popup-content {
+    margin: 12px 16px;
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+.cinema-map .leaflet-popup-close-button {
+    width: 44px !important;
+    height: 44px !important;
+    font-size: 20px !important;
+    line-height: 44px !important;
+    color: var(--color-muted) !important;
+}
+
+/* Zoom buttons: 44 px, dark */
+.cinema-map .leaflet-bar {
+    overflow: hidden;
+    border: 1px solid var(--color-line) !important;
+    border-radius: 10px;
+    box-shadow: none;
+}
+
+.cinema-map .leaflet-bar a {
+    width: 44px;
+    height: 44px;
+    line-height: 44px;
+    font-size: 20px;
+    background: var(--color-surface-1);
+    color: var(--color-fg);
+    border-bottom-color: var(--color-line);
+}
+
+.cinema-map .leaflet-bar a:hover,
+.cinema-map .leaflet-bar a:focus-visible {
+    background: var(--color-surface-2);
+    color: var(--color-fg);
+}
+
+.cinema-map .leaflet-bar a.leaflet-disabled {
+    background: var(--color-surface-1);
+    color: var(--color-subtle);
+}
+
+.cinema-map .leaflet-control-attribution {
+    background: rgb(12 14 19 / 0.75);
+    color: var(--color-muted);
+}
+
+.cinema-map .leaflet-control-attribution a {
+    color: var(--color-cerulean-light);
+}
+
+/* The selected cinema in the list: a pink edge and a pink number, on surface-2 */
+.cinema-row.is-selected {
+    background: var(--color-surface-2);
+}
+
+.cinema-row.is-selected::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 3px;
+    background: var(--color-neon-rose);
+}
+
+.cinema-row.is-selected .cinema-number {
+    background: var(--color-neon-rose);
+    color: var(--color-jet);
+}
