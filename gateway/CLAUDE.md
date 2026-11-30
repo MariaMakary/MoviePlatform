@@ -81,7 +81,8 @@ resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js
   @else …
   ```
   An uncaught `ServiceUnavailable` shows the 503 page in the layout. `/dev/services` (local only) shows every
-  service's health this way.
+  service's health this way; admins see it on `/admin/status`. Both loop over `App\Services\Clients\ServiceClients::ALL`
+  (every service and its client).
 - Always reuse the shared layout and Blade components. Escape output with `{{ }}`, never `{!! !!}` with user input.
   Every component, with its props and example data, is shown at **http://localhost:8000/dev/components** (only when
   `APP_ENV=local`). Check it before building UI; add a section there when you add a shared component.
@@ -158,7 +159,8 @@ resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js
   the picker and the rest of the form keeps working.
 - **Movie night statuses** are the shared enums `MoviePlatform\Common\MovieNights\MovieNightStatus` and
   `ParticipantStatus` (`tryFrom()` on Social's strings). Show them with `<x-pill tone="live|final|wait|neutral">`:
-  Voting open (`live`, green dot), Movie chosen (`final`), No movies yet (`wait`), anything else `neutral`.
+  Voting open (`live`, green dot), Movie chosen (`final`), No movies yet (`wait`), anything else `neutral`. The pill
+  also has `down` (rose) and `:dot="true"` for a dot in any tone (System status: Up / Degraded / Down).
 - **Answering an invitation:** `use AnswersInvitations` and call `answer(nightId, 'accepted' | 'declined')` from the
   view. It calls Social's RSVP, puts Social's message in `$answerError` when it refuses (night no longer open…) or is
   down, and on success flashes a toast and redirects to `afterAnswerUrl()`, which the component defines. Used by "My
@@ -218,6 +220,10 @@ All in `App\Livewire\Admin`, inside `<x-admin.layout>` (how to add one: "Admin p
   confirmation (`confirm($action, $id)` then `apply`).
 - **Users** (`/admin/users`): block, unblock and delete through Identity only, whose events do the rest in the other
   services; one `x-modal` confirmation (`confirm($action, $id, $name)` then `apply`); the admin's own row has no buttons.
+- **System status** (`/admin/status`, `SystemStatus`, 1346): every service's `health()`, timed, as a card: Up
+  (`status: ok`), Degraded (it answers `503` with `database` or `rabbitmq` as `fail`) or Down (no connection, or an
+  error instead of its health), with a hint for the last two, plus a summary ("5 of 6 services healthy" and what is
+  wrong). "Check again" is `wire:click="$refresh"`, which runs every check again.
 
 Reviews and Users go back to the last page that still has rows when an action empties the current one.
 

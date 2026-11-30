@@ -237,12 +237,17 @@
         </section>
 
         <section class="space-y-4">
-            <h2 class="text-lg font-semibold text-fg"><code>&lt;x-pill tone="live|final|wait|neutral"&gt;</code> and <code>&lt;x-avatar-stack :users="$users" :max="4" /&gt;</code></h2>
+            <h2 class="text-lg font-semibold text-fg"><code>&lt;x-pill tone="live|final|wait|down|neutral" :dot="true"&gt;</code> and <code>&lt;x-avatar-stack :users="$users" :max="4" /&gt;</code></h2>
             <div class="flex flex-wrap items-center gap-2">
                 <x-pill tone="live">Voting open</x-pill>
                 <x-pill tone="final">Movie chosen</x-pill>
                 <x-pill tone="wait">No movies yet</x-pill>
                 <x-pill>You're hosting</x-pill>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <x-pill tone="live">Up</x-pill>
+                <x-pill tone="wait" :dot="true">Degraded</x-pill>
+                <x-pill tone="down" :dot="true">Down</x-pill>
             </div>
             <p class="flex items-center gap-2.5 text-sm text-muted">
                 <x-avatar-stack :users="[['name' => 'Nour A.'], ['name' => 'Sami H.'], ['name' => 'Karim B.'], ['name' => 'Lina K.'], ['name' => 'Jad D.']]" />

@@ -13,7 +13,6 @@
         ['label' => 'Reviews', 'route' => 'admin.reviews', 'icon' => '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/>'],
         ['label' => 'Users', 'route' => 'admin.users', 'icon' => '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-5-6.7"/>'],
         'divider',
-        // Its page comes with task 1346: until the route exists the item is shown, but not as a link.
         ['label' => 'System status', 'route' => 'admin.status', 'icon' => '<path d="M3 12h4l3-8 4 16 3-8h4"/>'],
     ];
     $item = 'relative flex h-11 items-center gap-3 rounded-[10px] px-3 text-[15px] font-medium transition focus-visible:ring-2 focus-visible:ring-cerulean-light focus-visible:outline-none';
@@ -70,21 +69,12 @@
                     @continue
                 @endif
 
-                @php($icon = '<svg class="h-[19px] w-[19px] shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'.$link['icon'].'</svg>')
-
-                @if (\Illuminate\Support\Facades\Route::has($link['route']))
-                    @php($active = request()->routeIs($link['route']))
-                    <a href="{{ route($link['route']) }}" @if ($active) aria-current="page" @endif
-                       @class([$item, $current => $active, 'text-muted hover:bg-surface-1 hover:text-fg' => ! $active])>
-                        {!! $icon !!}
-                        {{ $link['label'] }}
-                    </a>
-                @else
-                    <span class="{{ $item }} cursor-not-allowed text-subtle" aria-disabled="true" title="Coming soon">
-                        {!! $icon !!}
-                        {{ $link['label'] }}
-                    </span>
-                @endif
+                @php($active = request()->routeIs($link['route']))
+                <a href="{{ route($link['route']) }}" @if ($active) aria-current="page" @endif
+                   @class([$item, $current => $active, 'text-muted hover:bg-surface-1 hover:text-fg' => ! $active])>
+                    <svg class="h-[19px] w-[19px] shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $link['icon'] !!}</svg>
+                    {{ $link['label'] }}
+                </a>
             @endforeach
         </nav>
 
