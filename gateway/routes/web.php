@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\LogoutController;
 use App\Livewire\Admin\Dashboard;
 use App\Livewire\Admin\Movies as AdminMovies;
 use App\Livewire\Admin\Reviews as AdminReviews;
+use App\Livewire\Admin\SystemStatus;
 use App\Livewire\Admin\Users as AdminUsers;
 use App\Livewire\Auth\FavoriteGenres;
 use App\Livewire\Auth\ForgotPassword;
@@ -77,6 +78,7 @@ Route::middleware(['auth.jwt', 'admin.page'])->prefix('admin')->name('admin.')->
     Route::get('/movies', AdminMovies::class)->name('movies');
     Route::get('/reviews', AdminReviews::class)->name('reviews');
     Route::get('/users', AdminUsers::class)->name('users');
+    Route::get('/status', SystemStatus::class)->name('status');
 });
 
 Route::get('/movie-nights', MovieNights::class)->middleware('auth.jwt')->name('movie-nights.index');
