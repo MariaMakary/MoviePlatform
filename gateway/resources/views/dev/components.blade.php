@@ -141,12 +141,13 @@
         </section>
 
         <section class="space-y-4">
-            <h2 class="text-lg font-semibold text-fg"><code>&lt;x-button variant="primary|secondary|ghost|danger" size="sm|md|lg" :href="…"&gt;</code></h2>
+            <h2 class="text-lg font-semibold text-fg"><code>&lt;x-button variant="primary|secondary|ghost|danger|danger-ghost" size="sm|md|lg" :href="…"&gt;</code></h2>
             <div class="flex flex-wrap items-center gap-3">
                 <x-button>Primary</x-button>
                 <x-button variant="secondary">Secondary</x-button>
                 <x-button variant="ghost">Ghost</x-button>
                 <x-button variant="danger">Delete</x-button>
+                <x-button variant="danger-ghost">Delete (in a list row)</x-button>
                 <x-button size="sm">Small</x-button>
                 <x-button size="lg">Large</x-button>
                 <x-button href="#" variant="secondary">Link button</x-button>

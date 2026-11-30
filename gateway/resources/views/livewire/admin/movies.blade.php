@@ -39,7 +39,19 @@
     @elseif ($movies === [])
         <x-empty-state title="No movies found" :description="$q !== '' ? 'No title matches “'.$q.'”.' : 'Import one from TMDB above, or run catalog:sync-popular.'" />
     @else
-        <div class="relative overflow-x-auto rounded-2xl border border-line">
+        @php
+            // Each movie once, for the table (from sm) and the cards (phones).
+            $rows = array_map(fn (array $movie) => $movie + [
+                'poster' => $movie['poster_url'] ? \App\Services\TmdbImage::url($movie['poster_path'], 'w92') : null,
+                'year' => $movie['release_date'] ? substr($movie['release_date'], 0, 4) : '–',
+                'actions' => [
+                    ['Edit', 'ghost', "edit('{$movie['id']}')"],
+                    ['Delete', 'danger-ghost', "confirmDelete('{$movie['id']}', ".\Illuminate\Support\Js::from($movie['title']).')'],
+                ],
+            ], $movies);
+        @endphp
+
+        <div class="relative hidden overflow-x-auto rounded-[14px] border border-line sm:block">
             <table class="w-full min-w-[36rem] text-left text-sm">
                 <thead class="bg-surface-1 text-xs tracking-wide text-muted uppercase">
                     <tr>
@@ -50,36 +62,55 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-line">
-                    @foreach ($movies as $movie)
+                    @foreach ($rows as $movie)
                         <tr wire:key="movie-{{ $movie['id'] }}" class="hover:bg-surface-2">
                             <td class="w-14 px-4 py-2">
-                                @if ($movie['poster_url'])
-                                    <img src="{{ \App\Services\TmdbImage::url($movie['poster_path'], 'w92') }}" alt="" class="h-15 w-10 rounded object-cover" loading="lazy">
+                                @if ($movie['poster'])
+                                    <img src="{{ $movie['poster'] }}" alt="" class="h-15 w-10 rounded object-cover" loading="lazy">
                                 @else
                                     <div class="h-15 w-10 rounded bg-surface-1" aria-hidden="true"></div>
                                 @endif
                             </td>
                             <td class="px-4 py-2">
-                                <a href="{{ route('movies.show', $movie['id']) }}" class="font-medium text-fg hover:underline">{{ $movie['title'] }}</a>
-                                @if ($movie['is_edited'])
-                                    <span class="ml-2 inline-flex rounded-full bg-cerulean/15 px-2 py-0.5 text-xs font-semibold text-cerulean-light">Edited</span>
-                                @endif
-                                @if ($movie['tmdb_id'] === null)
-                                    <span class="ml-1 inline-flex rounded-full bg-surface-2 px-2 py-0.5 text-xs text-muted">Not from TMDB</span>
-                                @endif
-                            </td>
-                            <td class="px-4 py-2 text-muted">{{ $movie['release_date'] ? substr($movie['release_date'], 0, 4) : '–' }}</td>
-                            <td class="px-4 py-2">
-                                <div class="flex justify-end gap-2">
-                                    <x-button size="sm" variant="ghost" wire:click="edit('{{ $movie['id'] }}')" wire:loading.attr="disabled" wire:target="edit('{{ $movie['id'] }}')">Edit</x-button>
-                                    <x-button size="sm" variant="danger" wire:click="confirmDelete('{{ $movie['id'] }}', {{ \Illuminate\Support\Js::from($movie['title']) }})">Delete</x-button>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <a href="{{ route('movies.show', $movie['id']) }}" class="font-medium text-fg hover:underline">{{ $movie['title'] }}</a>
+                                    @include('livewire.admin.partials.movie-tags', ['movie' => $movie])
                                 </div>
+                            </td>
+                            <td class="px-4 py-2 text-muted">{{ $movie['year'] }}</td>
+                            <td class="px-4 py-2">
+                                @include('livewire.admin.partials.row-actions', ['actions' => $movie['actions'], 'card' => false])
                             </td>
                         </tr>
                     @endforeach
                 </tbody>
             </table>
         </div>
+
+        {{-- Phones: one card per movie, its actions as full-width buttons (1348). --}}
+        <ul class="space-y-3 sm:hidden">
+            @foreach ($rows as $movie)
+                <li wire:key="movie-card-{{ $movie['id'] }}" class="space-y-3 rounded-[14px] border border-line bg-surface-1 p-4">
+                    <div class="flex items-center gap-3">
+                        @if ($movie['poster'])
+                            <img src="{{ $movie['poster'] }}" alt="" class="h-15 w-10 shrink-0 rounded object-cover" loading="lazy">
+                        @else
+                            <div class="h-15 w-10 shrink-0 rounded bg-surface-2" aria-hidden="true"></div>
+                        @endif
+                        <div class="min-w-0">
+                            <a href="{{ route('movies.show', $movie['id']) }}" class="block font-semibold text-fg hover:underline wrap-anywhere">{{ $movie['title'] }}</a>
+                            <span class="text-sm text-muted">{{ $movie['year'] }}</span>
+                        </div>
+                    </div>
+                    @if ($movie['is_edited'] || $movie['tmdb_id'] === null)
+                        <div class="flex flex-wrap items-center gap-2">
+                            @include('livewire.admin.partials.movie-tags', ['movie' => $movie])
+                        </div>
+                    @endif
+                    @include('livewire.admin.partials.row-actions', ['actions' => $movie['actions'], 'card' => true])
+                </li>
+            @endforeach
+        </ul>
 
         @if ($meta['last_page'] > 1)
             <nav class="flex items-center justify-between text-sm text-muted" aria-label="Pagination">

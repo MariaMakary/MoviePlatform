@@ -6,6 +6,8 @@
         'secondary' => 'bg-cerulean text-white hover:bg-cerulean/85',
         'ghost' => 'bg-surface-1 text-fg ring-1 ring-line hover:bg-surface-2',
         'danger' => 'bg-red-600 text-white hover:bg-red-500',
+        // A destructive action next to others in a list row (admin tables and cards): quieter than `danger`.
+        'danger-ghost' => 'bg-surface-1 text-neon-rose ring-1 ring-neon-rose/40 hover:bg-neon-rose/10',
     ];
 
     $sizes = [

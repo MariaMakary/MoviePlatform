@@ -61,7 +61,19 @@
         @else
             <p class="text-sm text-muted">{{ number_format($total) }} {{ Str::plural('review', $total) }}</p>
 
-            <div class="relative overflow-x-auto rounded-2xl border border-line">
+            @php
+                // Each review once, for the table (from sm) and the cards (phones).
+                $rows = array_map(fn (array $review) => $review + [
+                    'author' => $authors[$review['user_id']] ?? null,
+                    'movieTitle' => $movies[$review['movie_id']]['title'] ?? null,
+                    'actions' => [
+                        $review['is_hidden'] ? ['Unhide', 'ghost', "confirm('unhide', '{$review['id']}')"] : ['Hide', 'ghost', "confirm('hide', '{$review['id']}')"],
+                        ['Delete', 'danger-ghost', "confirm('delete', '{$review['id']}')"],
+                    ],
+                ], $reviews);
+            @endphp
+
+            <div class="relative hidden overflow-x-auto rounded-[14px] border border-line sm:block">
                 <table class="w-full min-w-[56rem] text-left text-sm">
                     <thead class="border-b border-line bg-surface-1 text-xs tracking-wider text-muted uppercase">
                         <tr>
@@ -75,11 +87,8 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-line">
-                        @foreach ($reviews as $review)
-                            @php
-                                $author = $authors[$review['user_id']] ?? null;
-                                $movieTitle = $movies[$review['movie_id']]['title'] ?? null;
-                            @endphp
+                        @foreach ($rows as $review)
+                            @php([$author, $movieTitle] = [$review['author'], $review['movieTitle']])
                             <tr wire:key="admin-review-{{ $review['id'] }}" class="align-top">
                                 <td class="max-w-xs px-4 py-3 text-fg">
                                     <p class="line-clamp-3 wrap-anywhere">{{ Str::limit($review['body'], 160) }}</p>
@@ -113,32 +122,50 @@
                                 </td>
                                 <td class="px-4 py-3">
                                     <div class="flex flex-col items-start gap-1">
-                                        @if ($review['is_hidden'])
-                                            <span class="rounded-full bg-neon-rose/15 px-2 py-0.5 text-xs font-medium text-pink-200 ring-1 ring-neon-rose/30">Hidden</span>
-                                        @endif
-                                        @if ($review['author_blocked'])
-                                            <span class="rounded-full bg-surface-1 px-2 py-0.5 text-xs font-medium text-muted ring-1 ring-line-strong">Author blocked</span>
-                                        @endif
-                                        @if (! $review['is_hidden'] && ! $review['author_blocked'])
-                                            <span class="text-xs text-subtle">Visible</span>
-                                        @endif
+                                        @include('livewire.admin.partials.review-status', ['review' => $review])
                                     </div>
                                 </td>
                                 <td class="px-4 py-3">
-                                    <div class="flex justify-end gap-2">
-                                        @if ($review['is_hidden'])
-                                            <x-button variant="ghost" size="sm" wire:click="confirm('unhide', '{{ $review['id'] }}')">Unhide</x-button>
-                                        @else
-                                            <x-button variant="ghost" size="sm" wire:click="confirm('hide', '{{ $review['id'] }}')">Hide</x-button>
-                                        @endif
-                                        <x-button variant="danger" size="sm" wire:click="confirm('delete', '{{ $review['id'] }}')">Delete</x-button>
-                                    </div>
+                                    @include('livewire.admin.partials.row-actions', ['actions' => $review['actions'], 'card' => false])
                                 </td>
                             </tr>
                         @endforeach
                     </tbody>
                 </table>
             </div>
+
+            {{-- Phones: one card per review, its actions as full-width buttons (1348). --}}
+            <ul class="space-y-3 sm:hidden">
+                @foreach ($rows as $review)
+                    <li wire:key="admin-review-card-{{ $review['id'] }}" class="space-y-3 rounded-[14px] border border-line bg-surface-1 p-4">
+                        <div class="flex items-center gap-3">
+                            @if ($review['author'])
+                                <x-avatar :name="$review['author']['name']" :src="$review['author']['avatar'] ?? null" size="md" />
+                            @endif
+                            <div class="min-w-0">
+                                @if ($review['author'])
+                                    <a href="{{ route('users.show', $review['user_id']) }}" class="block truncate font-semibold text-fg hover:underline">{{ $review['author']['name'] }}</a>
+                                @else
+                                    <span class="block font-semibold text-subtle">Unknown member</span>
+                                @endif
+                                <button type="button" wire:click="filterMovie('{{ $review['movie_id'] }}')" wire:loading.attr="disabled" wire:target="filterMovie('{{ $review['movie_id'] }}')"
+                                        class="block max-w-full truncate text-left text-sm text-muted hover:text-fg hover:underline" title="Show only this movie's reviews">
+                                    on {{ $review['movieTitle'] ?? 'Unknown movie' }}
+                                </button>
+                            </div>
+                        </div>
+                        <p class="line-clamp-4 text-fg wrap-anywhere">{{ Str::limit($review['body'], 240) }}</p>
+                        <div class="flex flex-wrap items-center gap-2 text-sm text-muted">
+                            @include('livewire.admin.partials.review-status', ['review' => $review])
+                            @if ($review['sentiment_label'])
+                                @include('livewire.engagement.reviews.sentiment-badge', ['label' => $review['sentiment_label']])
+                            @endif
+                            <x-date :value="$review['created_at']" format="j M Y" />
+                        </div>
+                        @include('livewire.admin.partials.row-actions', ['actions' => $review['actions'], 'card' => true])
+                    </li>
+                @endforeach
+            </ul>
 
             @if ($lastPage > 1)
                 <nav class="flex items-center justify-between text-sm text-muted" aria-label="Pagination">
