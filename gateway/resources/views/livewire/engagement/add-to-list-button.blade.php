@@ -9,9 +9,12 @@
         <x-service-unavailable :service="$unavailable['lists']" :retry="true" compact />
     @else
         <button type="button" x-on:click="open = ! open" :aria-expanded="open.toString()" aria-haspopup="true" aria-controls="add-to-list-menu"
-                class="inline-flex items-center gap-2 rounded-lg bg-surface-1 px-3 py-2 text-sm font-semibold text-fg ring-1 ring-line transition hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-cerulean focus-visible:outline-none">
-            <x-icons.plus class="h-4 w-4" />
-            Add to list
+                @if ($iconOnly) title="Add to list" @endif
+                @class(['inline-flex items-center gap-2 rounded-lg text-sm font-semibold text-fg ring-1 ring-line transition focus-visible:ring-2 focus-visible:ring-cerulean focus-visible:outline-none',
+                        'h-12 w-12 justify-center bg-surface-2 hover:bg-surface-1' => $iconOnly,
+                        'bg-surface-1 px-3 py-2 hover:bg-surface-2' => ! $iconOnly])>
+            <x-icons.plus @class(['h-5 w-5' => $iconOnly, 'h-4 w-4' => ! $iconOnly]) />
+            <span @class(['sr-only' => $iconOnly])>Add to list</span>
         </button>
 
         <div id="add-to-list-menu" x-show="open" x-cloak x-transition.opacity
