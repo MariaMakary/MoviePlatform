@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Catalog;
 
+use App\Livewire\Concerns\LoadsWatchlistState;
 use App\Livewire\Concerns\WithServiceFallback;
 use App\Services\Clients\CatalogClient;
 use Illuminate\Contracts\View\View;
@@ -10,6 +11,7 @@ use Livewire\Component;
 
 class PersonPage extends Component
 {
+    use LoadsWatchlistState;
     use WithServiceFallback;
 
     public const SHORT_BIOGRAPHY = 600;
@@ -23,6 +25,7 @@ class PersonPage extends Component
 
         return view('livewire.catalog.person-page', [
             'person' => $person,
+            'watchlist' => $this->watchlistFor([...$person['filmography']['acting'] ?? [], ...$person['filmography']['directing'] ?? []]),
             'acting' => $person['filmography']['acting'] ?? [],
             'directing' => $person['filmography']['directing'] ?? [],
             'longBiography' => mb_strlen($person['biography'] ?? '') > self::SHORT_BIOGRAPHY,

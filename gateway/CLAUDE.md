@@ -144,6 +144,11 @@ resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js
   Used for a movie's release (movie page) and a finalized movie night.
 - **Changing a movie night** (finalize, cancel): the page flashes the result and redirects to itself, also on an
   error, so the next request tries Social again even when it just answered `503` (Catalog down during finalize).
+- **Movie cards** (1339): always `<x-movie-card>`, never a card of your own. Its bookmark needs the page's watchlist
+  state: `use LoadsWatchlistState` (with `WithServiceFallback`) and pass `'watchlist' => $this->watchlistFor($movies)`
+  to the view, then `:watchlist="$watchlist"` to every card: one Engagement call for the whole page. Add
+  `:bookmark-key="'…-'"` when one component can show the same movie twice, and `:bookmark="false"` only where the
+  page already has its own watchlist action.
 - **Form errors** (1362): after a failed submit, `resources/js/focus-first-error.js` moves keyboard focus to the
   form's first `[aria-invalid="true"]` field, on every Livewire form, with nothing to add. So every field with an
   error needs `aria-invalid="true"` and `aria-describedby="<field>-error"` on the control, and that `id` on its

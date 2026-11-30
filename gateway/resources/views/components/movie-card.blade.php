@@ -1,4 +1,18 @@
-@props(['movie', 'href' => null, 'posterSize' => 'w342', 'showReleaseDate' => false])
+{{-- The movie card used everywhere (task 1339, mockup: docs/design/mockups/components-desktop.jpg).
+     - rating top-left
+     - bookmark top-right, from the page's watchlist state (LoadsWatchlistState): a guest's goes to /login and back;
+       a logged-in user's shows once its state is known. :bookmark="false" hides it (e.g. the watchlist page).
+       Give :bookmark-key a prefix when the same movie can appear twice in one component.
+     - no poster: the title on the card --}}
+@props([
+    'movie',
+    'href' => null,
+    'posterSize' => 'w342',
+    'showReleaseDate' => false,
+    'watchlist' => [],
+    'bookmark' => true,
+    'bookmarkKey' => '',
+])
 
 @php
     $poster = $movie['poster_url'] ?? \App\Services\TmdbImage::url($movie['poster_path'] ?? null, $posterSize);
@@ -6,33 +20,46 @@
     $releaseDate = $showReleaseDate ? ($movie['release_date'] ?? null) : null;
     $rating = $movie['vote_average'] ?? null;
     $tag = $href ? 'a' : 'div';
+    $loggedIn = app(\App\Services\AuthSession::class)->check();
+    $showBookmark = $bookmark && (! $loggedIn || array_key_exists($movie['id'], $watchlist));
 @endphp
 
-<{{ $tag }} @if ($href) href="{{ $href }}" @endif {{ $attributes->class('group block rounded-xl focus-visible:ring-2 focus-visible:ring-cerulean focus-visible:outline-none') }}>
-    <div class="relative aspect-2/3 overflow-hidden rounded-xl bg-surface-1 ring-1 ring-line">
-        @if ($poster)
-            <img src="{{ $poster }}" alt="" loading="lazy" class="h-full w-full object-cover transition duration-300 group-hover:scale-105">
-        @else
-            <div class="flex h-full w-full items-center justify-center text-subtle" aria-hidden="true">
-                <svg class="h-12 w-12" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m2.25 15.75 5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5 1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909M3.75 19.5h16.5a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H3.75A1.5 1.5 0 0 0 2.25 6v12a1.5 1.5 0 0 0 1.5 1.5Z"/></svg>
-            </div>
-        @endif
+<div {{ $attributes->class('group relative') }}>
+    <{{ $tag }} @if ($href) href="{{ $href }}" @endif class="block rounded-xl focus-visible:ring-2 focus-visible:ring-cerulean focus-visible:outline-none">
+        <div class="relative aspect-2/3 overflow-hidden rounded-xl bg-surface-2 ring-1 ring-line">
+            @if ($poster)
+                <img src="{{ $poster }}" alt="" loading="lazy"
+                     class="h-full w-full object-cover transition duration-300 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100">
+            @else
+                <div class="flex h-full w-full flex-col justify-end bg-linear-160 from-surface-2 to-surface-1 p-3">
+                    <span class="line-clamp-4 font-display text-lg leading-tight font-bold text-fg">{{ $movie['title'] }}</span>
+                </div>
+            @endif
 
-        @if ($rating !== null)
-            <span class="absolute top-2 right-2 inline-flex items-center gap-1 rounded-md bg-jet/80 px-1.5 py-0.5 text-xs font-semibold text-fg backdrop-blur"
-                  aria-label="TMDB rating {{ number_format($rating, 1) }} out of 10">
-                <x-icons.star class="h-3 w-3 text-neon-rose" />
-                <span aria-hidden="true">{{ number_format($rating, 1) }}</span>
-            </span>
-        @endif
-    </div>
+            @if ($rating !== null)
+                <span class="absolute top-2 left-2 inline-flex h-6.5 items-center gap-1 rounded-lg bg-jet/85 px-2 text-[13px] font-semibold text-fg"
+                      aria-label="TMDB rating {{ number_format($rating, 1) }} out of 10">
+                    <x-icons.star class="h-3.5 w-3.5 text-neon-rose" />
+                    <span aria-hidden="true">{{ number_format($rating, 1) }}</span>
+                </span>
+            @endif
+        </div>
 
-    <div class="mt-2 px-0.5">
-        <h3 class="line-clamp-2 text-sm font-semibold text-fg group-hover:text-fg">{{ $movie['title'] }}</h3>
-        @if ($releaseDate)
-            <p class="text-xs font-medium text-cerulean-light"><x-date :value="$releaseDate" format="j M Y" /></p>
-        @elseif ($year)
-            <p class="text-xs text-muted">{{ $year }}</p>
-        @endif
-    </div>
-</{{ $tag }}>
+        <div class="mt-2 px-0.5">
+            <h3 class="line-clamp-2 font-sans text-sm font-semibold tracking-normal text-fg">{{ $movie['title'] }}</h3>
+            @if ($releaseDate)
+                <p class="text-xs font-medium text-cerulean-light"><x-date :value="$releaseDate" format="j M Y" /></p>
+            @elseif ($year)
+                <p class="text-xs text-subtle">{{ $year }}</p>
+            @endif
+        </div>
+    </{{ $tag }}>
+
+    {{-- Outside the link: a button can't sit inside an <a>. --}}
+    @if ($showBookmark)
+        <div class="absolute top-1.5 right-1.5">
+            <livewire:engagement.watchlist-button :movie-id="$movie['id']" :in-watchlist="$watchlist[$movie['id']] ?? null" :compact="true"
+                                                  :key="'bookmark-'.$bookmarkKey.$movie['id']" />
+        </div>
+    @endif
+</div>

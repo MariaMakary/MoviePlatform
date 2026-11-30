@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Engagement;
 
+use App\Livewire\Concerns\LoadsWatchlistState;
 use App\Livewire\Concerns\WithServiceFallback;
 use App\Services\Clients\CatalogClient;
 use App\Services\Clients\EngagementClient;
@@ -14,6 +15,7 @@ use Livewire\Component;
 #[Title('History')]
 class History extends Component
 {
+    use LoadsWatchlistState;
     use WithServiceFallback;
 
     private const PER_PAGE = 20;
@@ -46,6 +48,7 @@ class History extends Component
 
         return view('livewire.engagement.history', [
             'months' => $months,
+            'watchlist' => $this->watchlistFor($cards),
             'lastPage' => $result['meta']['last_page'] ?? 1,
             'total' => $result['meta']['total'] ?? 0,
         ]);

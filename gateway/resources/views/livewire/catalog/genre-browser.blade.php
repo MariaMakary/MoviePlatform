@@ -33,7 +33,7 @@
                     <x-movie-row :label="$selected['name'].' movies'" :more="$this->hasMore() && ! $this->isUnavailable('movies') ? 'loadMore()' : null">
                         @foreach ($movies as $movie)
                             <x-movie-row.item wire:key="genre-row-{{ $movie['id'] }}">
-                                <x-movie-card :movie="$movie" :href="route('movies.show', $movie['id'])" />
+                                <x-movie-card :movie="$movie" :href="route('movies.show', $movie['id'])" :watchlist="$watchlist" />
                             </x-movie-row.item>
                         @endforeach
                     </x-movie-row>

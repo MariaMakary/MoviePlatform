@@ -43,7 +43,7 @@
             <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
                 @foreach ($movies as $movie)
                     <div wire:key="list-movie-{{ $movie['id'] }}" class="space-y-2">
-                        <x-movie-card :movie="$movie" :href="route('movies.show', $movie['id'])" />
+                        <x-movie-card :movie="$movie" :href="route('movies.show', $movie['id'])" :watchlist="$watchlist" />
                         @if ($isOwner)
                             <x-button variant="ghost" size="sm" class="w-full"
                                       wire:click="remove('{{ $movie['id'] }}')" wire:loading.attr="disabled" wire:target="remove('{{ $movie['id'] }}')">
