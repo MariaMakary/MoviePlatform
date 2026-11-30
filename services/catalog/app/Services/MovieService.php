@@ -96,6 +96,11 @@ class MovieService
         return $this->fromTmdbList($this->tmdb->popular($page), $page);
     }
 
+    /**
+     * TMDB's upcoming movies still to come. The list's date is TMDB's release date in TMDB_REGION, but a card shows the
+     * date saved on the movie (its first release anywhere), which can be earlier: both must be in the future, so
+     * Upcoming never shows a past date (task 1334). Past movies are not imported.
+     */
     public function upcoming(int $page): array
     {
         $list = $this->tmdb->upcoming($page);
@@ -106,7 +111,12 @@ class MovieService
             fn (array $result) => ($result['movie']['release_date'] ?? null) !== null && $result['movie']['release_date'] > $today,
         ));
 
-        return $this->fromTmdbList($list, $page);
+        $upcoming = $this->fromTmdbList($list, $page);
+        $upcoming['movies'] = $upcoming['movies']
+            ->filter(fn (Movie $movie) => $movie->release_date !== null && $movie->release_date->toDateString() > $today)
+            ->values();
+
+        return $upcoming;
     }
 
     /**

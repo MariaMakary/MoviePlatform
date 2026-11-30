@@ -196,7 +196,9 @@ unknown `sort`, or `page` not an integer from 1 to 500
 
 Like `GET /api/movies/popular`, for movies coming out soon in the configured region (`TMDB_REGION`, default `US`).
 Only movies with a release date **after today (UTC)** are kept, so a page can hold fewer than 20 movies; `meta` stays
-TMDB's.
+TMDB's. Both dates must be in the future: TMDB's date in the region (from the list) and the movie's `release_date` in
+Catalog, which the card shows (its first release anywhere, sometimes earlier). So Upcoming never shows a past date
+(task 1334).
 
 **Who:** guest
 
