@@ -13,7 +13,10 @@
         @if ($winner['poster_url'] ?? null)
             <img src="{{ $winner['poster_url'] }}" alt="" loading="lazy" class="h-15 w-10 shrink-0 rounded-md object-cover">
         @else
-            <span class="h-15 w-10 shrink-0 rounded-md bg-surface-2" aria-hidden="true"></span>
+            <span class="flex h-15 w-10 shrink-0 flex-col items-center justify-center rounded-md bg-surface-2" aria-hidden="true">
+                <x-date :value="$night['scheduled_at']" format="M" class="text-[11px] font-semibold text-neon-rose uppercase" />
+                <x-date :value="$night['scheduled_at']" format="j" class="font-display text-lg leading-none font-bold text-fg" />
+            </span>
         @endif
 
         <span class="min-w-0 flex-1">

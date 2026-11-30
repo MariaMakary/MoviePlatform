@@ -64,13 +64,12 @@
                     @endif
 
                     {{-- One set of actions. From sm: a row with "Add to watchlist" as the only pink button. Below sm: a bar
-                         fixed at the bottom of the screen (watchlist, rate, watched, more). --}}
+                         fixed at the bottom of the screen (watchlist, watched, more). Rating is the card below. --}}
                     <div class="flex items-center gap-2.5 sm:mt-6 sm:flex-wrap
                                 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-20 max-sm:gap-2 max-sm:border-t max-sm:border-line max-sm:bg-jet max-sm:px-4 max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
                         <div class="max-sm:flex-1">
                             <livewire:engagement.watchlist-button :movie-id="$movie['id']" :primary="true" :key="'watchlist-'.$movie['id']" />
                         </div>
-                        <livewire:engagement.rate-movie :movie-id="$movie['id']" :show-average="false" :in-bar="true" :key="'rating-'.$movie['id']" />
                         <livewire:engagement.mark-watched-button :movie-id="$movie['id']" :in-bar="true" :key="'watched-'.$movie['id']" />
 
                         {{-- From sm these sit in the row (display: contents); below sm they open from the "More" button. --}}
@@ -103,6 +102,8 @@
             {{-- Two columns: Overview and trailer; side panel with Director, Details and In lists --}}
             <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-12">
                 <div class="space-y-9">
+                    <livewire:engagement.rate-movie :movie-id="$movie['id']" :show-average="false" :card="true" :key="'rating-'.$movie['id']" />
+
                     <section aria-labelledby="overview-title">
                         <h2 id="overview-title" class="text-2xl font-bold text-fg sm:text-3xl">Overview</h2>
                         <p class="mt-3.5 max-w-[68ch] text-[17px] leading-relaxed wrap-anywhere text-muted">{{ $movie['overview'] ?? 'No overview yet.' }}</p>
