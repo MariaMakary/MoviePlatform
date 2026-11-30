@@ -147,6 +147,11 @@ resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js
   Used for a movie's release (movie page) and a finalized movie night.
 - **Changing a movie night** (finalize, cancel): the page flashes the result and redirects to itself, also on an
   error, so the next request tries Social again even when it just answered `503` (Catalog down during finalize).
+- **Form errors** (1362): after a failed submit, `resources/js/focus-first-error.js` moves keyboard focus to the
+  form's first `[aria-invalid="true"]` field, on every Livewire form, with nothing to add. So every field with an
+  error needs `aria-invalid="true"` and `aria-describedby="<field>-error"` on the control, and that `id` on its
+  message: `<x-input>` does both; a textarea, select or checkbox you write yourself must do it too (for a group of
+  checkboxes, put them on the first box). Errors shown while typing (`wire:model.live`) never move focus.
 - **TMDB images:** build poster, backdrop and profile URLs with `App\Services\TmdbImage::url($path, 'w342')` (size
   from TMDB: `w185`, `w342`, `w780`, `original`…). Never build `image.tmdb.org` URLs by hand.
 

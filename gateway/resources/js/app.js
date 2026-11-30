@@ -1,4 +1,7 @@
 import './bootstrap';
+import { focusFirstErrorAfterSubmit } from './focus-first-error';
+
+focusFirstErrorAfterSubmit();
 
 // Leaflet is downloaded only on pages that have a map.
 const mountCinemaMaps = () => {
