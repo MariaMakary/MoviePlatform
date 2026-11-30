@@ -39,7 +39,10 @@ return [
         'image_url' => env('TMDB_IMAGE_URL', 'https://image.tmdb.org/t/p'),
     ],
 
-    'identity' => ['url' => env('IDENTITY_URL', 'http://127.0.0.1:8001')],
+    'identity' => [
+        'url' => env('IDENTITY_URL', 'http://127.0.0.1:8001'),
+        'public_url' => rtrim(env('IDENTITY_PUBLIC_URL', 'http://localhost:8001'), '/'),
+    ],
     'catalog' => ['url' => env('CATALOG_URL', 'http://127.0.0.1:8002')],
     'engagement' => ['url' => env('ENGAGEMENT_URL', 'http://127.0.0.1:8003')],
     'social' => ['url' => env('SOCIAL_URL', 'http://127.0.0.1:8004')],

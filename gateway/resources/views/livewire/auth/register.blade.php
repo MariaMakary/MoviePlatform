@@ -21,6 +21,8 @@
         <x-button type="submit" class="w-full" wire:loading.attr="disabled" wire:target="register">Sign up</x-button>
     </form>
 
+    @include('livewire.auth.partials.social-buttons')
+
     <p class="text-center text-sm text-muted">
         Already have an account? <a href="{{ route('login') }}" class="font-semibold text-neon-rose hover:underline">Log in</a>
     </p>

@@ -12,17 +12,23 @@ class LoginCodeService
 
     private const PREFIX = 'login_code:';
 
-    public function issue(User $user): string
+    public function issue(User $user, string $nonce): string
     {
         $code = Str::random(64);
 
-        Cache::put(self::PREFIX.$code, $user->id, self::TTL_SECONDS);
+        Cache::put(self::PREFIX.$code, ['user_id' => $user->id, 'nonce' => $nonce], self::TTL_SECONDS);
 
         return $code;
     }
 
-    public function redeem(string $code): ?string
+    public function redeem(string $code, string $nonce): ?string
     {
-        return Cache::pull(self::PREFIX.$code);
+        $entry = Cache::pull(self::PREFIX.$code);
+
+        if (! is_array($entry) || ! hash_equals($entry['nonce'], $nonce)) {
+            return null;
+        }
+
+        return $entry['user_id'];
     }
 }

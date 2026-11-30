@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Auth;
 
+use App\Enums\SocialLoginError;
 use App\Livewire\Concerns\SignsIn;
 use App\Livewire\Concerns\ThrottlesByIp;
 use App\Services\Clients\IdentityClient;
@@ -18,6 +19,15 @@ class Login extends Component
     public string $email = '';
 
     public string $password = '';
+
+    public function mount(): void
+    {
+        $error = SocialLoginError::tryFrom((string) request()->query('error'));
+
+        if ($error !== null) {
+            $this->addError('form', $error->message());
+        }
+    }
 
     public function login(IdentityClient $identity): void
     {

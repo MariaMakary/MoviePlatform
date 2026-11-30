@@ -10,6 +10,7 @@ use App\Models\SocialAccount;
 use App\Models\User;
 use GuzzleHttp\Exception\ClientException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Socialite\AbstractUser as SocialUser;
@@ -27,11 +28,14 @@ class SocialLoginService
 
     public const STATE_COOKIE_PATH = '/api/auth';
 
+    public const STATE_PREFIX = 'oauth_state:';
+
     private const STATE_MINUTES = 10;
 
-    public function redirect(SocialProvider $provider, Request $request): RedirectResponse
+    public function redirect(SocialProvider $provider, Request $request, string $nonce): RedirectResponse
     {
         $state = Str::random(40);
+        Cache::put(self::STATE_PREFIX.$state, $nonce, self::STATE_MINUTES * 60);
 
         $response = $this->driver($provider)->with(['state' => $state])->redirect();
         $response->headers->setCookie(Cookie::create(self::STATE_COOKIE, $state)
@@ -56,13 +60,19 @@ class SocialLoginService
             throw new SocialLoginFailed(SocialLoginError::Cancelled);
         }
 
+        $nonce = Cache::pull(self::STATE_PREFIX.$expected);
+
+        if (! is_string($nonce)) {
+            throw new SocialLoginFailed(SocialLoginError::Cancelled);
+        }
+
         try {
             $social = $this->driver($provider)->user();
         } catch (ClientException) {
             throw new SocialLoginFailed(SocialLoginError::Cancelled);
         }
 
-        return $this->codes->issue($this->login($provider, $social));
+        return $this->codes->issue($this->login($provider, $social), $nonce);
     }
 
     public function login(SocialProvider $provider, SocialUser $social): User

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\LogoutController;
+use App\Http\Controllers\Auth\SocialLoginController;
 use App\Livewire\Admin\Dashboard;
 use App\Livewire\Admin\Movies as AdminMovies;
 use App\Livewire\Admin\Reviews as AdminReviews;
@@ -91,6 +92,8 @@ Route::get('/forgot-password', ForgotPassword::class)->name('password.request');
 // The link in Identity's reset email points here (GATEWAY_URL/reset-password?token=…&email=…).
 Route::get('/reset-password', ResetPassword::class)->name('password.reset');
 Route::post('/logout', LogoutController::class)->name('logout');
+Route::get('/auth/callback', [SocialLoginController::class, 'callback'])->name('auth.social.callback');
+Route::get('/auth/{provider}', [SocialLoginController::class, 'redirect'])->whereIn('provider', ['google', 'github'])->name('auth.social');
 
 Route::get('/dev/components', function () {
     abort_unless(app()->isLocal(), 404);

@@ -68,7 +68,7 @@
         </section>
 
         <section class="space-y-4">
-            <h2 class="text-lg font-semibold text-fg"><code>&lt;x-icons.star class="h-4 w-4 text-neon-rose" /&gt;</code>, <code>&lt;x-icons.bookmark :filled="true" /&gt;</code>, <code>&lt;x-icons.plus /&gt;</code> and <code>&lt;x-icons.weather condition="clear|clouds|rain|storm|snow" /&gt;</code></h2>
+            <h2 class="text-lg font-semibold text-fg"><code>&lt;x-icons.star class="h-4 w-4 text-neon-rose" /&gt;</code>, <code>&lt;x-icons.bookmark :filled="true" /&gt;</code>, <code>&lt;x-icons.plus /&gt;</code> and <code>&lt;x-icons.weather condition="clear|clouds|rain|storm|snow" /&gt;</code>, <code>&lt;x-icons.google /&gt;</code> and <code>&lt;x-icons.github /&gt;</code></h2>
             <div class="flex items-center gap-3">
                 @foreach (['clear', 'clouds', 'rain', 'storm', 'snow'] as $condition)
                     <x-icons.weather :condition="$condition" class="h-6 w-6 text-muted" title="{{ $condition }}" />
@@ -77,6 +77,8 @@
                 <x-icons.bookmark class="h-6 w-6 text-muted" />
                 <x-icons.bookmark class="h-6 w-6 text-neon-rose" :filled="true" />
                 <x-icons.plus class="h-6 w-6 text-muted" />
+                <x-icons.google class="h-6 w-6" />
+                <x-icons.github class="h-6 w-6 text-fg" />
             </div>
         </section>
 

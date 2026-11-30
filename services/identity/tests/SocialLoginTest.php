@@ -14,6 +14,7 @@ use GuzzleHttp\Psr7\Response as PsrResponse;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Laravel\Lumen\Testing\DatabaseTransactions;
 use Laravel\Socialite\Contracts\Factory;
@@ -29,6 +30,10 @@ class SocialLoginTest extends TestCase
     use InteractsWithOutbox;
 
     private const STATE = 'state-from-the-redirect-0123456789abcdef';
+
+    private const NONCE = 'GatewaySessionNonce0123456789abcdefXYZ';
+
+    private const OTHER_NONCE = 'AttackersSessionNonce0123456789abcdefXY';
 
     private MockInterface $provider;
 
@@ -107,9 +112,10 @@ class SocialLoginTest extends TestCase
         $this->fail('The social login did not fail.');
     }
 
-    private function socialCallback(string $provider, SocialiteUser $social, array $query = ['code' => 'from-provider'], ?string $cookie = self::STATE): string
+    private function socialCallback(string $provider, SocialiteUser $social, array $query = ['code' => 'from-provider'], ?string $cookie = self::STATE, string $nonce = self::NONCE): string
     {
         $this->provider->shouldReceive('user')->andReturn($social);
+        Cache::put(SocialLoginService::STATE_PREFIX.self::STATE, $nonce, 600);
 
         $this->call('GET', "/api/auth/$provider/callback?".http_build_query($query + ['state' => self::STATE]), [], array_filter([SocialLoginService::STATE_COOKIE => $cookie]));
         $this->seeStatusCode(302);
@@ -239,7 +245,7 @@ class SocialLoginTest extends TestCase
     {
         $this->provider->shouldReceive('redirect')->andReturn(new RedirectResponse('https://accounts.google.com/o/oauth2/auth?client_id=test'));
 
-        $this->get('/api/auth/google/redirect');
+        $this->get('/api/auth/google/redirect?nonce='.self::NONCE);
 
         $this->seeStatusCode(302);
         $this->assertSame('https://accounts.google.com/o/oauth2/auth?client_id=test', $this->response->headers->get('Location'));
@@ -250,6 +256,23 @@ class SocialLoginTest extends TestCase
         $this->assertTrue($cookie->isHttpOnly());
         $this->assertSame('lax', $cookie->getSameSite());
         $this->assertSame('/api/auth', $cookie->getPath());
+        $this->assertSame(self::NONCE, Cache::get(SocialLoginService::STATE_PREFIX.$this->sentState), 'The Gateway session nonce is kept with the state.');
+    }
+
+    public function test_the_redirect_needs_the_gateway_nonce(): void
+    {
+        $this->get('/api/auth/google/redirect')->seeStatusCode(422);
+        $this->get('/api/auth/google/redirect?nonce=short')->seeStatusCode(422);
+        $this->get('/api/auth/google/redirect?nonce='.str_repeat('a', 32).'%3Cx%3E')->seeStatusCode(422);
+    }
+
+    public function test_a_state_is_used_once(): void
+    {
+        $this->codeFrom($this->socialCallback('google', $this->google()));
+
+        $this->call('GET', '/api/auth/google/callback?code=from-provider&state='.self::STATE, [], [SocialLoginService::STATE_COOKIE => self::STATE]);
+
+        $this->assertSame('http://gateway.test/login?error=cancelled', $this->response->headers->get('Location'));
     }
 
     public function test_a_callback_without_the_browsers_state_is_refused(): void
@@ -294,6 +317,8 @@ class SocialLoginTest extends TestCase
     {
         $this->provider->shouldReceive('user')->andThrow(new ClientException('bad_verification_code', new PsrRequest('POST', 'https://github.com/login/oauth/access_token'), new PsrResponse(400)));
 
+        Cache::put(SocialLoginService::STATE_PREFIX.self::STATE, self::NONCE, 600);
+
         $this->call('GET', '/api/auth/github/callback?code=reused&state='.self::STATE, [], [SocialLoginService::STATE_COOKIE => self::STATE]);
 
         $this->assertSame('http://gateway.test/login?error=cancelled', $this->response->headers->get('Location'));
@@ -316,13 +341,13 @@ class SocialLoginTest extends TestCase
         $code = $this->codeFrom($this->socialCallback('google', $this->google()));
         $user = User::firstWhere('email', 'maria@example.com');
 
-        $this->json('POST', '/api/auth/exchange', ['code' => $code])
+        $this->json('POST', '/api/auth/exchange', ['code' => $code, 'nonce' => self::NONCE])
             ->seeStatusCode(200)
             ->seeJson(['user' => ['id' => $user->id, 'name' => 'Maria Makary', 'email' => 'maria@example.com', 'avatar' => 'https://lh3.googleusercontent.com/a/maria', 'bio' => null, 'role' => 'user']]);
         $token = $this->response->getData(true)['data']['token'];
         $this->get('/api/me', ['Authorization' => "Bearer $token"])->seeStatusCode(200);
 
-        $this->json('POST', '/api/auth/exchange', ['code' => $code])
+        $this->json('POST', '/api/auth/exchange', ['code' => $code, 'nonce' => self::NONCE])
             ->seeStatusCode(401)
             ->seeJsonEquals(['message' => 'Invalid or expired code.']);
     }
@@ -334,12 +359,12 @@ class SocialLoginTest extends TestCase
 
         Carbon::setTestNow('2026-12-01T10:01:01Z');
 
-        $this->json('POST', '/api/auth/exchange', ['code' => $code])->seeStatusCode(401);
+        $this->json('POST', '/api/auth/exchange', ['code' => $code, 'nonce' => self::NONCE])->seeStatusCode(401);
     }
 
     public function test_an_unknown_code_is_401_and_a_missing_one_422(): void
     {
-        $this->json('POST', '/api/auth/exchange', ['code' => 'made-up'])->seeStatusCode(401);
+        $this->json('POST', '/api/auth/exchange', ['code' => 'made-up', 'nonce' => self::NONCE])->seeStatusCode(401);
         $this->json('POST', '/api/auth/exchange', [])->seeStatusCode(422);
     }
 
@@ -350,6 +375,20 @@ class SocialLoginTest extends TestCase
         $user->is_blocked = true;
         $user->save();
 
-        $this->json('POST', '/api/auth/exchange', ['code' => $code])->seeStatusCode(403);
+        $this->json('POST', '/api/auth/exchange', ['code' => $code, 'nonce' => self::NONCE])->seeStatusCode(403);
+    }
+
+    public function test_a_code_made_for_another_session_cannot_be_redeemed_and_is_burned(): void
+    {
+        $code = $this->codeFrom($this->socialCallback('google', $this->google(), nonce: self::OTHER_NONCE));
+
+        $this->json('POST', '/api/auth/exchange', ['code' => $code, 'nonce' => self::NONCE])->seeStatusCode(401);
+        $this->json('POST', '/api/auth/exchange', ['code' => $code, 'nonce' => self::OTHER_NONCE])->seeStatusCode(401);
+    }
+
+    public function test_the_exchange_needs_a_valid_nonce(): void
+    {
+        $this->json('POST', '/api/auth/exchange', ['code' => 'made-up'])->seeStatusCode(422);
+        $this->json('POST', '/api/auth/exchange', ['code' => 'made-up', 'nonce' => 'short'])->seeStatusCode(422);
     }
 }

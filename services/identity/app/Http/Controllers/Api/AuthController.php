@@ -35,7 +35,7 @@ class AuthController extends Controller
     {
         $data = $this->validate($request, ExchangeCodeRequest::rules());
 
-        return (new TokenResource($this->auth->exchange($data['code'])))->response();
+        return (new TokenResource($this->auth->exchange($data['code'], $data['nonce'])))->response();
     }
 
     public function logout(): Response
