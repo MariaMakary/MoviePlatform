@@ -19,7 +19,13 @@ class Dashboard extends Component
 {
     use WithServiceFallback;
 
-    private const SENTIMENTS = ['positive' => 'Positive', 'neutral' => 'Neutral', 'negative' => 'Negative', 'not_analyzed' => 'Not analyzed'];
+    /** Engagement's sentiment keys: label and slice colour (a theme token), each sentiment its own colour (1347). */
+    private const SENTIMENTS = [
+        'positive' => ['Positive', 'success'],
+        'neutral' => ['Neutral', 'cerulean-light'],
+        'negative' => ['Negative', 'neon-rose'],
+        'not_analyzed' => ['Not analyzed', 'line-strong'],
+    ];
 
     private const TOP_GENRES = 10;
 
@@ -48,7 +54,9 @@ class Dashboard extends Component
             'activityChart' => $community === null ? null : $this->perDayChart($community['activity_per_day'], 'Activities'),
             'sentimentChart' => $reviews === null ? null : [
                 'type' => 'doughnut',
-                'labels' => array_values(self::SENTIMENTS),
+                'unit' => 'reviews',
+                'labels' => array_column(self::SENTIMENTS, 0),
+                'colors' => array_column(self::SENTIMENTS, 1),
                 'values' => array_map(fn (string $key) => (int) ($reviews['sentiment'][$key] ?? 0), array_keys(self::SENTIMENTS)),
             ],
             'genresChart' => [

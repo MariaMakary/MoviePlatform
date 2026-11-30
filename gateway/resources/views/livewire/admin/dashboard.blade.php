@@ -29,14 +29,16 @@
     <div class="grid gap-4 lg:grid-cols-2">
         @include('livewire.admin.partials.chart', [
             'id' => 'signups',
-            'title' => 'Signups per day (last 30 days)',
+            'title' => 'Signups per day',
+            'subtitle' => 'New accounts, last 30 days',
             'chart' => $signupsChart ?? ['values' => []],
             'empty' => 'No signups in the last 30 days.',
             'unavailable' => $unavailable['identity'] ?? null,
         ])
         @include('livewire.admin.partials.chart', [
             'id' => 'activity',
-            'title' => 'User activity per day (last 30 days)',
+            'title' => 'User activity per day',
+            'subtitle' => 'Ratings, reviews, watches and lists, last 30 days',
             'chart' => $activityChart ?? ['values' => []],
             'empty' => 'No ratings, reviews, watches or lists in the last 30 days.',
             'unavailable' => $unavailable['social'] ?? null,
@@ -44,13 +46,15 @@
         @include('livewire.admin.partials.chart', [
             'id' => 'sentiment',
             'title' => 'Review sentiment',
+            'subtitle' => 'Every review, as Intelligence analyzed it',
             'chart' => $sentimentChart ?? ['values' => []],
             'empty' => 'No reviews yet.',
             'unavailable' => $unavailable['engagement'] ?? null,
         ])
         @include('livewire.admin.partials.chart', [
             'id' => 'genres',
-            'title' => 'Popular genres (watches and ratings)',
+            'title' => 'Popular genres',
+            'subtitle' => 'Watches and ratings',
             'chart' => $genresChart,
             'empty' => 'No watches or ratings yet.',
             'unavailable' => $unavailable['engagement'] ?? $unavailable['genres'] ?? null,
