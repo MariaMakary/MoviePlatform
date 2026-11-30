@@ -3,7 +3,8 @@
      - bookmark top-right, from the page's watchlist state (LoadsWatchlistState): a guest's goes to /login and back;
        a logged-in user's shows once its state is known. :bookmark="false" hides it (e.g. the watchlist page).
        Give :bookmark-key a prefix when the same movie can appear twice in one component.
-     - no poster: the title on the card --}}
+     - the poster box keeps its size and shows a quiet film icon until the image arrives; :eager="true" for the first
+       visible posters of a page (task 1344). No poster: the title on the card. --}}
 @props([
     'movie',
     'href' => null,
@@ -12,6 +13,7 @@
     'watchlist' => [],
     'bookmark' => true,
     'bookmarkKey' => '',
+    'eager' => false,
 ])
 
 @php
@@ -28,8 +30,12 @@
     <{{ $tag }} @if ($href) href="{{ $href }}" @endif class="block rounded-xl focus-visible:ring-2 focus-visible:ring-cerulean focus-visible:outline-none">
         <div class="relative aspect-2/3 overflow-hidden rounded-xl bg-surface-2 ring-1 ring-line">
             @if ($poster)
-                <img src="{{ $poster }}" alt="" loading="lazy"
-                     class="h-full w-full object-cover transition duration-300 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100">
+                {{-- Under the image (1344): shows until it arrives, then the image covers it. No shimmer. --}}
+                <div class="absolute inset-0 flex items-center justify-center text-line" aria-hidden="true">
+                    <svg class="h-9 w-9" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><rect x="3" y="5" width="18" height="14" rx="2"/><path stroke-linecap="round" d="M3 9h18M8 5v4M16 5v4"/></svg>
+                </div>
+                <img src="{{ $poster }}" alt="" @if ($eager) loading="eager" fetchpriority="high" @else loading="lazy" @endif decoding="async"
+                     class="relative h-full w-full object-cover transition duration-300 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100">
             @else
                 <div class="flex h-full w-full flex-col justify-end bg-linear-160 from-surface-2 to-surface-1 p-3">
                     <span class="line-clamp-4 font-display text-lg leading-tight font-bold text-fg">{{ $movie['title'] }}</span>
