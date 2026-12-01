@@ -40,7 +40,6 @@ class TasteProfileTest extends TestCase
 
     private AMQPChannel $channel;
 
-    /** 'ack' or 'reject' (no requeue = to the DLQ), what the consumer answered RabbitMQ. */
     private array $answers = [];
 
     private bool $catalogDown = false;
@@ -258,6 +257,6 @@ class TasteProfileTest extends TestCase
 
         $this->assertSame(['reject'], $this->answers);
         $this->assertNull($this->profile(), 'Rolled back with the consumer transaction.');
-        Http::assertSentCount(4); // the first try and 3 retries
+        Http::assertSentCount(4);
     }
 }

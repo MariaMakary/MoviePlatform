@@ -6,7 +6,6 @@ import { focusFirstErrorAfterSubmit } from './focus-first-error';
 
 focusFirstErrorAfterSubmit();
 
-// Leaflet is downloaded only on pages that have a map.
 const mountCinemaMaps = () => {
     document.querySelectorAll('[data-cinema-map]:not([data-mounted])').forEach((root) => {
         root.dataset.mounted = 'true';

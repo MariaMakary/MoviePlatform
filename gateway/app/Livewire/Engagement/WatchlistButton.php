@@ -13,10 +13,6 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
-/**
- * Bookmark toggle for one movie. Grids pass `in-watchlist` (loaded for the whole grid with one call);
- * without it, the button loads its own state (the movie page).
- */
 class WatchlistButton extends Component
 {
     use RedirectsGuestsToLogin;
@@ -30,7 +26,6 @@ class WatchlistButton extends Component
     #[Locked]
     public bool $compact = false;
 
-    /** The movie page's one pink button (1340): 48 px tall, full width in the phone action bar. */
     #[Locked]
     public bool $primary = false;
 
@@ -92,7 +87,6 @@ class WatchlistButton extends Component
         return $this->redirectToLogin('Log in to add movies to your watchlist.');
     }
 
-    // Keeps every button of the same movie on the page in sync (a card and the movie header, for example).
     #[On('watchlist-changed')]
     public function syncState(string $movieId, bool $inWatchlist): void
     {
@@ -102,7 +96,6 @@ class WatchlistButton extends Component
         }
     }
 
-    // Marking a movie as watched removes it from the watchlist (Engagement does it in the same request).
     #[On('movie-watched')]
     public function movieWatched(string $movieId): void
     {

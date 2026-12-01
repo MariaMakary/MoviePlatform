@@ -9,7 +9,6 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-/** /settings/privacy: what the user shows on their public profile and in followers' feeds, saved in Social. */
 #[Title('Privacy settings')]
 class PrivacySettings extends Component
 {

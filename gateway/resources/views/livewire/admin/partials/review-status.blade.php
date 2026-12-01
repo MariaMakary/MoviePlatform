@@ -1,4 +1,3 @@
-{{-- A review's moderation status in the admin list ($review), in its table row and its phone card. --}}
 @if ($review['is_hidden'])
     <x-pill tone="down" :dot="true">Hidden</x-pill>
 @endif

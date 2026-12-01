@@ -51,8 +51,6 @@ paths:
                 $ref: '#/components/schemas/Health'
               example: {status: degraded, service: intelligence, database: ok, rabbitmq: fail}
 
-  # Calendar
-
   /api/calendar/ics:
     post:
       tags: [Calendar]
@@ -135,8 +133,6 @@ paths:
         '422':
           $ref: '#/components/responses/ValidationFailed'
 
-  # Recommendations
-
   /api/recommendations/{userId}:
     get:
       tags: [Recommendations]
@@ -179,8 +175,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-
-  # Sentiment
 
   /api/sentiment/analyze:
     post:
@@ -234,8 +228,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
               example: {message: Azure AI Language is unavailable.}
-
-  # Suggestions
 
   /api/suggestions/weather:
     get:

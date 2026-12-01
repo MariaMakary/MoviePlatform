@@ -22,7 +22,6 @@ class WeatherClient
             fn () => $this->fetchCurrent($lat, $lon),
         );
 
-        // The city has its own cache, so a failed lookup is not kept inside the weather's 30 minutes.
         return array_merge($weather, ['city' => $this->city($lat, $lon)]);
     }
 
@@ -47,10 +46,6 @@ class WeatherClient
         ];
     }
 
-    /**
-     * The city is only a label: when Nominatim fails, the weather still answers, with no city. The failure is logged
-     * (in get()) and not cached, so the next call asks again; a place that has no name is cached like a city.
-     */
     private function city(float $lat, float $lon): ?string
     {
         $key = "weather:city:{$lat},{$lon}";

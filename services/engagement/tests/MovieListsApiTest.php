@@ -8,7 +8,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Laravel\Lumen\Testing\DatabaseTransactions;
 
-/** GET /api/movies/{id}/lists: the public lists containing a movie (task 1328). */
 class MovieListsApiTest extends TestCase
 {
     use DatabaseTransactions;
@@ -21,7 +20,6 @@ class MovieListsApiTest extends TestCase
     {
         parent::setUp();
 
-        // A movie id of its own, so lists already in the local engagement-db never match.
         $this->movie = (string) Str::uuid();
     }
 

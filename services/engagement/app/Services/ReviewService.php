@@ -36,7 +36,6 @@ class ReviewService
         return Review::withAuthorScore()->findOrFail($id);
     }
 
-    // The unique key decides, so two posts at the same time still give one review.
     public function create(string $userId, string $movieId, string $body): Review
     {
         try {
@@ -72,7 +71,6 @@ class ReviewService
         $review->delete();
     }
 
-    /** Every review for moderation, hidden and author-blocked ones included, newest first. Empty filters are ignored. */
     public function forAdmin(array $filters): Builder
     {
         $query = Review::query()->select('reviews.*')->withAuthorScore()->latest()->orderByDesc('id');
@@ -92,7 +90,6 @@ class ReviewService
         return $query;
     }
 
-    /** Admin moderation: only `is_hidden`, without touching `updated_at` (not an edit by the author). */
     public function setHidden(Review $review, bool $hidden): Review
     {
         Review::whereKey($review->id)->toBase()->update(['is_hidden' => $hidden]);

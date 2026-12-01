@@ -1,11 +1,5 @@
 <?php
 
-/*
- * Real-time events go to Reverb, which runs from the Gateway (php artisan reverb:start, port 8080).
- * Illuminate 10 has no reverb broadcaster, but Reverb speaks the Pusher protocol, so the pusher driver
- * is pointed at it. App id and key are the Gateway's; the secret is secrets/reverb_app_secret.
- */
-
 return [
 
     'default' => env('BROADCAST_DRIVER', 'pusher'),

@@ -22,7 +22,6 @@ class PrivacyController extends Controller
     {
         $data = $this->validate($request, UpdatePrivacyRequest::rules());
 
-        // 200 even when this first save creates the row: to the caller the settings always existed.
         return (new PrivacyResource($this->privacy->update($request->user()->id, $data)))->response()->setStatusCode(200);
     }
 

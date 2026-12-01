@@ -13,7 +13,6 @@ use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
-/** The reviews section of the movie page: the list, and writing, editing and deleting your own review. */
 class MovieReviews extends Component
 {
     use RedirectsGuestsToLogin;
@@ -21,7 +20,6 @@ class MovieReviews extends Component
 
     private const PER_PAGE = 10;
 
-    // Reviews of the current user scanned to find their review of this movie (Engagement has no per-movie lookup).
     private const OWN_REVIEWS_SCANNED = 100;
 
     private const BODY_RULES = ['required', 'string', 'min:10', 'max:2000', 'regex:/\S/'];
@@ -121,7 +119,6 @@ class MovieReviews extends Component
         return $this->redirectToLogin('Log in to write a review.');
     }
 
-    /** Runs a write; Engagement's 422 shows under the form, a down service as a short message. */
     private function callEngagement(callable $call): bool
     {
         try {
@@ -152,10 +149,6 @@ class MovieReviews extends Component
         return collect($own['data'] ?? [])->firstWhere('movie_id', $this->movieId);
     }
 
-    /**
-     * Author id => {name, avatar}, with one Identity call. Identity down, or its lookup (task 1145) not there yet:
-     * the reviews still show, without names.
-     */
     private function authors(IdentityClient $identity, array $ids): array
     {
         try {

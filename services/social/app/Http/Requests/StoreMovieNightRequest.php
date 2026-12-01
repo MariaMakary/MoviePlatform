@@ -4,7 +4,6 @@ namespace App\Http\Requests;
 
 class StoreMovieNightRequest
 {
-    // Laravel's url rule lets a trailing line break through.
     private const NO_CONTROL_CHARACTERS = 'not_regex:/[\x00-\x1F\x7F]/';
 
     public static function rules(): array

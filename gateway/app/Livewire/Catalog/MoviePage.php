@@ -16,7 +16,6 @@ class MoviePage extends Component
 
     public function render(CatalogClient $catalog): View
     {
-        // An unknown movie gives Catalog's 404, which renders the 404 page.
         $movie = $this->fromService('movie', fn () => $catalog->movie($this->id));
 
         return view('livewire.catalog.movie-page', [

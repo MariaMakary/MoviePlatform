@@ -1,14 +1,8 @@
-{{--
-    One dashboard chart (1347). $chart = ['type' => line|bar|doughnut, 'labels' => [...], 'values' => [...]]; a doughnut
-    also has 'colors' (theme token names, one per slice). A line chart shows its total next to the title; a doughnut
-    writes each slice's count and share next to it, so colour is never the only way to read it.
---}}
 @php
     $values = $chart['values'] ?? [];
     $total = array_sum($values);
     $donut = ($chart['type'] ?? null) === 'doughnut';
     $height = $donut ? 'h-[130px] w-[130px] sm:h-[170px] sm:w-[170px]' : 'h-56';
-    // Full class names, so Tailwind generates them (it never sees a class built from a variable).
     $swatches = ['success' => 'bg-success', 'cerulean-light' => 'bg-cerulean-light', 'neon-rose' => 'bg-neon-rose', 'line-strong' => 'bg-line-strong', 'cerulean' => 'bg-cerulean'];
 @endphp
 
@@ -29,7 +23,6 @@
         <p class="mt-3 rounded-xl border border-dashed border-line-strong px-4 py-10 text-center text-sm text-muted">{{ $empty }}</p>
     @else
         <div @class(['mt-3.5', 'flex items-center gap-4 sm:gap-6' => $donut])>
-            {{-- The placeholder has the chart's size and stays until Chart.js has drawn it (no pulse with reduced motion). --}}
             <div wire:key="chart-{{ $id }}" wire:ignore x-data="{ ready: false }" x-init="window.mountAdminChart($el).then(() => ready = true)"
                  data-chart="{{ json_encode($chart) }}" @class(['relative shrink-0', $height]) role="img"
                  aria-label="{{ $title }}{{ $donut ? '' : ': '.number_format($total).' in total' }}">

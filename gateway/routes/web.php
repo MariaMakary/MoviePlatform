@@ -89,7 +89,6 @@ Route::get('/movie-nights/{id}', MovieNightPage::class)->whereUuid('id')->middle
 Route::get('/login', Login::class)->name('login');
 Route::get('/register', Register::class)->name('register');
 Route::get('/forgot-password', ForgotPassword::class)->name('password.request');
-// The link in Identity's reset email points here (GATEWAY_URL/reset-password?token=…&email=…).
 Route::get('/reset-password', ResetPassword::class)->name('password.reset');
 Route::post('/logout', LogoutController::class)->name('logout');
 Route::get('/auth/callback', [SocialLoginController::class, 'callback'])->name('auth.social.callback');

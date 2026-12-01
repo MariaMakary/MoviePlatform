@@ -23,7 +23,6 @@ class IdentityClient extends BaseClient
         return $this->post('/api/auth/exchange', ['code' => $code, 'nonce' => $nonce])['data'];
     }
 
-    /** Public profiles (id, name, avatar…) in batches of 100 ids, from task 1145; unknown ids are skipped. */
     public function users(array $ids): array
     {
         $users = [];
@@ -55,7 +54,6 @@ class IdentityClient extends BaseClient
         return $this->put('/api/me', ['name' => $name, 'bio' => $bio])['data'];
     }
 
-    /** Replaces the favorite genres (Catalog genre ids, at most 20; [] clears them). Returns the user with `genre_ids`. */
     public function updateGenres(array $genreIds): array
     {
         return $this->put('/api/me/genres', ['genre_ids' => array_values($genreIds)])['data'];
@@ -71,7 +69,6 @@ class IdentityClient extends BaseClient
         $this->put('/api/me/password', $data);
     }
 
-    /** Identity answers the same for every email, so nobody can tell which accounts exist. */
     public function forgotPassword(string $email): void
     {
         $this->post('/api/password/forgot', ['email' => $email]);
@@ -82,13 +79,11 @@ class IdentityClient extends BaseClient
         $this->post('/api/password/reset', $data);
     }
 
-    /** Admin (1271): every user with email, role and is_blocked, newest first; $search matches name or email. */
     public function adminUsers(?string $search, int $page = 1, int $perPage = 20): array
     {
         return $this->get('/api/admin/users', array_filter(['q' => $search, 'page' => $page, 'per_page' => $perPage]));
     }
 
-    /** Identity publishes UserBlocked; Engagement and Social then hide the user's content. */
     public function blockUser(string $userId): array
     {
         return $this->patch('/api/admin/users/'.rawurlencode($userId).'/block')['data'];
@@ -99,7 +94,6 @@ class IdentityClient extends BaseClient
         return $this->patch('/api/admin/users/'.rawurlencode($userId).'/unblock')['data'];
     }
 
-    /** Identity publishes UserDeleted; every service then deletes the user's data. */
     public function deleteUser(string $userId): void
     {
         $this->delete('/api/admin/users/'.rawurlencode($userId));

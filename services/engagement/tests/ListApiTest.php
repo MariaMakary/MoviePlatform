@@ -43,7 +43,6 @@ class ListApiTest extends TestCase
         return ['Authorization' => "Bearer $token"];
     }
 
-    // The jwt guard remembers its user for the life of the app; a real request gets a new one.
     private function newRequest(): static
     {
         $this->app['auth']->forgetGuards();

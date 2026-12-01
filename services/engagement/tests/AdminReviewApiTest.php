@@ -34,7 +34,6 @@ class AdminReviewApiTest extends TestCase
 
         $this->emptyOutbox();
 
-        // Inside the test transaction: local data never changes the lists.
         DB::table('reviews')->delete();
     }
 
@@ -94,8 +93,6 @@ class AdminReviewApiTest extends TestCase
         return $this->ids($this->body());
     }
 
-    // --- Who ---
-
     public function test_a_normal_user_gets_403_on_every_moderation_endpoint(): void
     {
         $review = $this->review();
@@ -123,8 +120,6 @@ class AdminReviewApiTest extends TestCase
         $this->json('PATCH', "/api/admin/reviews/{$review->id}/hide")->seeStatusCode(401);
         $this->json('DELETE', "/api/admin/reviews/{$review->id}")->seeStatusCode(401);
     }
-
-    // --- GET /api/admin/reviews ---
 
     public function test_the_list_has_every_review_newest_first_with_the_moderation_flags(): void
     {
@@ -198,8 +193,6 @@ class AdminReviewApiTest extends TestCase
         $this->assertEqualsCanonicalizing(['sentiment', 'movie_id', 'hidden'], array_keys($this->body()['errors']));
     }
 
-    // --- hide / unhide ---
-
     public function test_a_hidden_review_leaves_the_public_lists_and_comes_back_after_unhide(): void
     {
         $review = $this->review();
@@ -258,8 +251,6 @@ class AdminReviewApiTest extends TestCase
             $this->seeStatusCode(404);
         }
     }
-
-    // --- DELETE ---
 
     public function test_an_admin_deletes_any_review(): void
     {

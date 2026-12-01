@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # the whole history, for gitleaks
+          fetch-depth: 0
 
       - name: Check that no secret is committed
         run: bash docker/check-secrets.sh

@@ -7,11 +7,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use MoviePlatform\Common\Seeding\DemoData;
 
-/**
- * The demo users' watchlists, watch history, ratings, reviews and lists of seeds/demo.json (task 1289).
- * Review sentiment comes from the file (the same values Intelligence seeds), so no Azure call is needed.
- * Running it again replaces the demo users' rows and leaves everyone else alone. Never in production.
- */
 class DemoSeeder extends Seeder
 {
     public function run(): void

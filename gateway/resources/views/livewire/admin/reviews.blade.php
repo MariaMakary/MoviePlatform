@@ -62,7 +62,6 @@
             <p class="text-sm text-muted">{{ number_format($total) }} {{ Str::plural('review', $total) }}</p>
 
             @php
-                // Each review once, for the table (from sm) and the cards (phones).
                 $rows = array_map(fn (array $review) => $review + [
                     'author' => $authors[$review['user_id']] ?? null,
                     'movieTitle' => $movies[$review['movie_id']]['title'] ?? null,
@@ -134,7 +133,6 @@
                 </table>
             </div>
 
-            {{-- Phones: one card per review, its actions as full-width buttons (1348). --}}
             <ul class="space-y-3 sm:hidden">
                 @foreach ($rows as $review)
                     <li wire:key="admin-review-card-{{ $review['id'] }}" class="space-y-3 rounded-[14px] border border-line bg-surface-1 p-4">

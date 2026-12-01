@@ -16,10 +16,6 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-/**
- * Every service's GET /api/health (its database and RabbitMQ), through its client (1346). "Check again" re-renders,
- * which checks them all again. health() always calls the service (never skipped by ServiceOutages).
- */
 #[Layout('layouts.admin')]
 #[Title('System status · Admin')]
 class SystemStatus extends Component
@@ -47,7 +43,7 @@ class SystemStatus extends Component
         } catch (ServiceUnavailable $e) {
             $failure = $e->getPrevious() instanceof ConnectionException ? 'connection' : 'error';
         } catch (ServiceRequestException|ValidationException) {
-            $failure = 'error'; // it answered, but not with its health (e.g. 404, or 429 rate limited)
+            $failure = 'error';
         }
 
         $url = config("services.{$service}.url");
@@ -68,7 +64,6 @@ class SystemStatus extends Component
         ];
     }
 
-    /** One part of the summary sentence ("Notification is down"), or null for a healthy service. */
     private function problem(array $s): ?string
     {
         $database = $s['database'] === 'fail';

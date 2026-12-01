@@ -49,7 +49,6 @@ class DemoSeederTest extends TestCase
 
     public function test_it_never_runs_in_production(): void
     {
-        // Lumen reads APP_ENV from the environment on every call.
         $_ENV['APP_ENV'] = $_SERVER['APP_ENV'] = 'production';
         putenv('APP_ENV=production');
 

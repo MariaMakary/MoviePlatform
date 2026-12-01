@@ -7,7 +7,6 @@ use App\Http\Resources\Concerns\TmdbImageUrl;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Collection;
 
-/** A person's page. Expects `movies` loaded with their genres. */
 class PersonResource extends JsonResource
 {
     use TmdbImageUrl;
@@ -28,7 +27,6 @@ class PersonResource extends JsonResource
         ];
     }
 
-    // Newest first; movies without a release date last.
     private function credits(CreditRole $role): Collection
     {
         return MovieCardResource::collection(

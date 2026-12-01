@@ -4,12 +4,10 @@ namespace App\Services\Clients;
 
 class EngagementClient extends BaseClient
 {
-    // Engagement answers the "contains" endpoints for at most this many ids per call.
     private const MAX_IDS = 100;
 
     protected string $service = 'engagement';
 
-    /** {average, count, my_score}; my_score is null for guests. */
     public function ratingSummary(string $movieId): array
     {
         return $this->get('/api/movies/'.rawurlencode($movieId).'/rating-summary')['data'];
@@ -60,7 +58,6 @@ class EngagementClient extends BaseClient
         $this->delete('/api/watchlist/'.rawurlencode($movieId));
     }
 
-    /** The ids among $movieIds that are in the user's watchlist, in as few calls as possible. */
     public function watchlistContains(array $movieIds): array
     {
         return $this->contains('/api/watchlist/contains', $movieIds);
@@ -71,25 +68,21 @@ class EngagementClient extends BaseClient
         return $this->get('/api/history', ['page' => $page, 'per_page' => $perPage]);
     }
 
-    /** Also removes the movie from the watchlist. $watchedAt is UTC ISO-8601; null means now. */
     public function markWatched(string $movieId, ?string $watchedAt = null): array
     {
         return $this->post('/api/history', array_filter(['movie_id' => $movieId, 'watched_at' => $watchedAt]))['data'];
     }
 
-    /** Movie id => latest watched_at, for the watched movies among $movieIds. */
     public function historyContains(array $movieIds): array
     {
         return array_column($this->contains('/api/history/contains', $movieIds), 'watched_at', 'movie_id');
     }
 
-    /** Everyone's public lists (1202), each with movie_count and up to 4 first_movie_ids. */
     public function publicLists(?string $search, int $page = 1, int $perPage = 20): array
     {
         return $this->get('/api/lists/public', array_filter(['q' => $search, 'page' => $page, 'per_page' => $perPage]));
     }
 
-    /** The public lists containing a movie (task 1328), same cards as publicLists(): `{data, meta}`, newest first. */
     public function movieLists(string $movieId, int $page = 1, int $perPage = 20): array
     {
         return $this->get('/api/movies/'.rawurlencode($movieId).'/lists', ['page' => $page, 'per_page' => $perPage]);
@@ -100,7 +93,6 @@ class EngagementClient extends BaseClient
         return $this->get('/api/lists', array_filter(['page' => $page, 'per_page' => $perPage, 'movie_id' => $movieId]));
     }
 
-    /** A user's public lists, newest first, for their profile. */
     public function userLists(string $userId, int $page = 1, int $perPage = 20): array
     {
         return $this->get('/api/users/'.rawurlencode($userId).'/lists', ['page' => $page, 'per_page' => $perPage]);
@@ -136,10 +128,6 @@ class EngagementClient extends BaseClient
         $this->delete('/api/lists/'.rawurlencode($listId).'/movies/'.rawurlencode($movieId));
     }
 
-    /**
-     * Admin: every review (hidden and author-blocked too), newest first, each with is_hidden and author_blocked (1188).
-     * $filters: sentiment, movie_id, hidden (bool); empty ones are not sent.
-     */
     public function adminReviews(array $filters, int $page = 1, int $perPage = 20): array
     {
         if (isset($filters['hidden'])) {
@@ -159,7 +147,6 @@ class EngagementClient extends BaseClient
         return $this->patch('/api/admin/reviews/'.rawurlencode($reviewId).'/unhide')['data'];
     }
 
-    /** Admin delete of any review (the author's own delete is deleteReview). */
     public function adminDeleteReview(string $reviewId): void
     {
         $this->delete('/api/admin/reviews/'.rawurlencode($reviewId));

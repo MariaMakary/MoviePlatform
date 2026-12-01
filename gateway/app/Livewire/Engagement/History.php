@@ -37,7 +37,6 @@ class History extends Component
         $cards = $this->fromService('catalog', fn () => $catalog->movies(array_column($entries, 'movie_id')), []);
         $movies = array_column($cards, null, 'id');
 
-        // "November 2026" => entries of that month, newest first (the order Engagement sends them in).
         $months = [];
         foreach ($entries as $entry) {
             if (isset($movies[$entry['movie_id']])) {

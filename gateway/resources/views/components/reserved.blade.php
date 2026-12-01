@@ -1,4 +1,3 @@
-{{-- Space kept for a feature another task fills in. Replace the whole tag with that feature's component. --}}
 @props(['id', 'title' => null, 'subtitle' => null, 'compact' => false])
 
 @if ($compact)

@@ -49,7 +49,6 @@
 
 <div class="inline-flex flex-col items-start gap-1" @if ($inBar) x-data="{ open: false }" x-on:click.outside="open = false" x-on:keydown.escape.window="open = false" @endif>
     @if ($inBar)
-        {{-- Phones (1340): a star button in the bottom bar opens the stars above it. --}}
         <button type="button" x-on:click="open = ! open" :aria-expanded="open.toString()" aria-label="Your rating"
                 class="inline-flex h-12 w-12 items-center justify-center rounded-lg bg-surface-2 text-fg ring-1 ring-line sm:hidden focus-visible:ring-2 focus-visible:ring-cerulean focus-visible:outline-none">
             <x-icons.star @class(['h-5 w-5', 'text-neon-rose' => $myScore]) />
@@ -65,7 +64,6 @@
              @class(['inline-flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg bg-surface-1 px-3 py-2 text-sm ring-1 ring-line',
                      'sm:min-h-12 max-sm:fixed max-sm:inset-x-4 max-sm:bottom-24 max-sm:z-30 max-sm:justify-center max-sm:bg-surface-2 max-sm:py-3 max-sm:shadow-2xl' => $inBar])>
             @if ($showAverage)
-                {{-- Average of every user --}}
                 <span class="inline-flex items-center gap-2">
                     @if ($count > 0)
                         <x-rating-stars :value="$average" :max="$maxScore" size="sm" />
@@ -78,7 +76,6 @@
             @endif
 
             @if ($loggedIn)
-                {{-- The key changes with the score, so Alpine starts again from the saved score after each rating --}}
                 <span wire:key="my-score-{{ $myScore ?? 0 }}" x-data="{ hover: 0, score: {{ $myScore ?? 0 }} }"
                       class="inline-flex items-center gap-2" role="group" aria-label="Your rating">
                     <span class="text-muted">{{ $myScore ? 'Your rating' : 'Rate it' }}</span>

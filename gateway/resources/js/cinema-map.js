@@ -8,11 +8,9 @@ import * as nominatim from './nominatim';
 import * as overpass from './overpass';
 import { scrollBehavior } from './motion';
 
-// Leaflet guesses its marker images' path from its CSS, which breaks once Vite renames them: give the bundled URLs.
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({ iconUrl, iconRetinaUrl, shadowUrl });
 
-// Esri's Dark Gray Canvas (streets, then labels on top), free without a key. CARTO's dark tiles now need one.
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas';
 const TILES = `${ESRI}/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`;
 const LABELS = `${ESRI}/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}`;
@@ -39,11 +37,6 @@ const MESSAGES = {
     failed: "Cinemas can't be loaded right now: the OpenStreetMap search isn't responding. Try again in a moment.",
 };
 
-/**
- * Map of the "Cinemas near me" page: OpenStreetMap tiles centered on the browser's location, or on the fallback
- * (Beirut) given by the page when location is refused or unavailable, with the cinemas around that point as markers
- * and as a list sorted by distance. The user can move that point with a place search or a click on the map.
- */
 export function mountCinemaMap(root) {
     const status = root.querySelector('[data-map-status]');
     const button = root.querySelector('[data-map-locate]');
@@ -65,16 +58,14 @@ export function mountCinemaMap(root) {
     L.tileLayer(LABELS, TILE_OPTIONS).addTo(map);
 
     const cinemaLayer = L.layerGroup().addTo(map);
-    let here = null; // marker of the point cinemas are searched around
+    let here = null;
     let center = null;
-    let search = null; // running Overpass search
-    let placeLookup = null; // running Nominatim search
+    let search = null;
+    let placeLookup = null;
     let choice = 0;
-    let shown = []; // [{ marker, item }] of the cinemas on the map, numbered from 1
+    let shown = [];
     let selected = null;
 
-    // Selecting a cinema, from its pin or its row: the pin turns pink and larger with its card open, the row gets
-    // the pink edge and the Directions link. The map follows a choice made in the list, the list one made on the map.
     const select = (index, from) => {
         if (selected !== null && shown[selected]) {
             shown[selected].marker.setIcon(pinIcon(selected + 1, false));
@@ -135,13 +126,13 @@ export function mountCinemaMap(root) {
             const from = L.latLng(center);
             const cinemas = (await findCinemas(center, radius, signal))
                 .map((cinema) => ({ ...cinema, distance: from.distanceTo(cinema.position) }))
-                .filter((cinema) => cinema.distance <= radius) // Nominatim searches a square around the point
+                .filter((cinema) => cinema.distance <= radius)
                 .sort((a, b) => a.distance - b.distance);
 
             showCinemas(cinemas);
         } catch (error) {
             if (signal.aborted) {
-                return; // a newer search replaced this one
+                return;
             }
 
             console.warn('Cinema search failed', error);
@@ -150,7 +141,6 @@ export function mountCinemaMap(root) {
         }
     };
 
-    // Moves the point cinemas are searched around. `label` adds a marker there (none for the Beirut fallback).
     const setCenter = (position, { message, label = null, markerColor = color, accuracy = null, zoom = USER_ZOOM }) => {
         center = position;
 
@@ -160,7 +150,7 @@ export function mountCinemaMap(root) {
         if (label) {
             const marker = L.circleMarker(position, {
                 radius: 8, color: 'white', weight: 2, fillColor: markerColor, fillOpacity: 1, bubblingMouseEvents: false,
-            }).bindTooltip(element('span', '', label)); // never a string: Leaflet would insert it as HTML
+            }).bindTooltip(element('span', '', label));
             here = L.layerGroup(accuracy
                 ? [L.circle(position, { radius: accuracy, color: markerColor, weight: 1, fillOpacity: 0.1, interactive: false }), marker]
                 : [marker]).addTo(map);
@@ -171,8 +161,6 @@ export function mountCinemaMap(root) {
         searchCinemas();
     };
 
-    // Each choice (browser location, place search, map click) cancels the ones still running,
-    // so a late answer can never move the map away from a newer choice.
     const newChoice = () => {
         placeLookup?.abort();
         button.disabled = false;
@@ -242,7 +230,7 @@ export function mountCinemaMap(root) {
             setCenter(place.position, { message: MESSAGES.place(place.name), label: place.name, markerColor: accent });
         } catch (error) {
             if (signal.aborted) {
-                return; // a newer choice replaced this one
+                return;
             }
 
             console.warn('Nominatim search failed', error);
@@ -268,8 +256,6 @@ export function mountCinemaMap(root) {
     return map;
 }
 
-// Nominatim answers in about a second; the public Overpass server is often overloaded, so it is only the fallback:
-// when Nominatim fails, and when it finds nothing (it misses cinemas mapped as a building or without a name).
 async function findCinemas(center, radius, signal) {
     try {
         const cinemas = await nominatim.findCinemas(center, radius, signal);
@@ -292,7 +278,6 @@ function formatDistance(meters) {
     return meters < 1000 ? `${Math.round(meters / 10) * 10} m` : `${(meters / 1000).toFixed(1)} km`;
 }
 
-// OpenStreetMap text is written by anyone: always set it with textContent, never as HTML.
 function element(tag, className, text) {
     const el = document.createElement(tag);
     el.className = className;
@@ -315,7 +300,6 @@ function popup(cinema) {
     return el;
 }
 
-// The numbered pin (task 1341): blue, or pink and larger when its cinema is selected. Only the number goes in the HTML.
 function pinIcon(number, isSelected) {
     const size = isSelected ? 40 : 30;
 
@@ -328,7 +312,6 @@ function pinIcon(number, isSelected) {
     });
 }
 
-// A row of the list: the same number as its pin; when selected, a pink edge and a Directions link.
 function listItem(cinema, number, onSelect) {
     const button = element('button', 'flex w-full gap-3 px-4 py-3.5 text-left transition hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none');
     button.type = 'button';

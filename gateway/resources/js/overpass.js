@@ -1,13 +1,6 @@
-// OpenStreetMap data through the public Overpass API (https://wiki.openstreetmap.org/wiki/Overpass_API).
 const ENDPOINT = 'https://overpass-api.de/api/interpreter';
 const TIMEOUT_MS = 25000;
 
-/**
- * Cinemas (amenity=cinema) within `radius` meters of `[lat, lng]`, unsorted.
- * Throws when Overpass is unreachable, slow or answers with an error; an abort of `signal` rethrows the AbortError.
- *
- * @returns {Promise<Array<{id: string, name: string, address: ?string, position: [number, number]}>>}
- */
 export async function findCinemas([lat, lng], radius, signal) {
     const query = `[out:json][timeout:20];nwr["amenity"="cinema"](around:${radius},${lat},${lng});out center tags;`;
 
@@ -29,7 +22,6 @@ export async function findCinemas([lat, lng], radius, signal) {
 
         const json = await response.json();
 
-        // A query that runs out of time still answers 200, with the problem in "remark".
         if (json.remark?.includes('error')) {
             throw new Error(json.remark);
         }
@@ -40,7 +32,6 @@ export async function findCinemas([lat, lng], radius, signal) {
     }
 }
 
-// Cinemas can be mapped as a point (node) or as a building (way, relation): buildings come with their center.
 function toCinema(element) {
     const lat = element.lat ?? element.center?.lat;
     const lng = element.lon ?? element.center?.lon;

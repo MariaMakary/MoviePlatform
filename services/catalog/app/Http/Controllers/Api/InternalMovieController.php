@@ -10,7 +10,6 @@ use App\Services\MovieService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-/** Service-token endpoints (/api/internal/*) for the other services. */
 class InternalMovieController extends Controller
 {
     public function __construct(private MovieService $movies) {}

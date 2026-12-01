@@ -1,5 +1,3 @@
-{{-- One Social activity entry (feed and profile): "Maria rated Inception ★★★★". $author and $movie may be null when
-     Identity or Catalog is down: the card still shows, without the name, title or poster. --}}
 @props(['entry', 'author' => null, 'movie' => null])
 
 @php

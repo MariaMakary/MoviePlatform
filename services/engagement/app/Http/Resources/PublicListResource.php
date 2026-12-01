@@ -4,7 +4,6 @@ namespace App\Http\Resources;
 
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** A list in the public browse page: no movie_ids, only a count and the first ones for the poster collage. */
 class PublicListResource extends JsonResource
 {
     public function toArray($request): array

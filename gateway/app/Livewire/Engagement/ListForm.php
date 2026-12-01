@@ -17,7 +17,6 @@ class ListForm extends Component
     #[Locked]
     public ?string $listId = null;
 
-    /** Editing: the list's values are loaded once, so a re-render keeps what the user typed. */
     #[Locked]
     public bool $filled = false;
 

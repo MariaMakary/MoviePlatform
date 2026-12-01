@@ -1,7 +1,6 @@
 @props(['service' => null, 'retry' => false, 'compact' => false])
 
 @if ($compact)
-    {{-- One line, for a small part of the page such as a button --}}
     <span role="status" {{ $attributes->class('inline-flex items-center gap-2 rounded-lg border border-line bg-surface-1 px-3 py-2 text-sm text-muted') }}>
         <svg class="h-4 w-4 shrink-0 text-neon-rose" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>
         <span>{{ $service ? "{$service} isn't responding." : 'Temporarily unavailable.' }}</span>

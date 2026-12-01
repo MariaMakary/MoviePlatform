@@ -11,7 +11,6 @@ class PublicListApiTest extends TestCase
 {
     use DatabaseTransactions;
 
-    // A made-up word, so lists already in the local engagement-db never match.
     private const WORD = 'Zorblaxian';
 
     private const AUTHOR = '0193a7c0-1111-7aaa-8bbb-000000000001';

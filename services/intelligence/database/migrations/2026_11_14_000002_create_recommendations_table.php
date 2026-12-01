@@ -16,7 +16,6 @@ return new class extends Migration
             $table->text('reason');
             $table->timestamps();
 
-            // Recomputing replaces rows instead of adding duplicates.
             $table->unique(['user_id', 'movie_id']);
             $table->index(['user_id', 'score']);
         });

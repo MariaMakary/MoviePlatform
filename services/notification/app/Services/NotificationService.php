@@ -15,11 +15,6 @@ use Throwable;
 
 class NotificationService
 {
-    /**
-     * Saves the notification and, once the surrounding transaction (the event consumer's) commits, broadcasts
-     * NotificationCreated on user.{id}. A rolled back handler broadcasts nothing; Reverb down only loses the
-     * live update (the Gateway's polling still shows it).
-     */
     public function notify(string $userId, NotificationType $type, string $title, string $body, ?array $data = null): Notification
     {
         $notification = Notification::create([

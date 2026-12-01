@@ -41,7 +41,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Health'
 
-  # ---------------------------------------------------------------- Movies
   /api/movies:
     get:
       tags: [Movies]
@@ -180,7 +179,6 @@ paths:
         '422':
           $ref: '#/components/responses/ValidationFailed'
 
-  # ---------------------------------------------------------------- Genres
   /api/genres:
     get:
       tags: [Genres]
@@ -239,7 +237,6 @@ paths:
         '422':
           $ref: '#/components/responses/ValidationFailed'
 
-  # ---------------------------------------------------------------- People
   /api/people/{id}:
     get:
       tags: [People]
@@ -285,7 +282,6 @@ paths:
               example:
                 message: Person not found.
 
-  # ---------------------------------------------------------------- Internal
   /api/internal/discover:
     get:
       tags: [Internal]
@@ -401,7 +397,6 @@ paths:
         '503':
           $ref: '#/components/responses/TmdbUnavailable'
 
-  # ---------------------------------------------------------------- Admin
   /api/admin/movies:
     get:
       tags: [Admin]

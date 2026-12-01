@@ -16,9 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [RefreshJwt::class, 'throttle:web']);
-        // Not 'admin': packages/common already registers that alias for a JWT bearer token.
         $middleware->alias(['auth.jwt' => RequireLogin::class, 'admin.page' => RequireAdmin::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
     })->create();

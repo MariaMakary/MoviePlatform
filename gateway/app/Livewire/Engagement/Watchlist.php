@@ -43,7 +43,6 @@ class Watchlist extends Component
         $this->dispatch('watchlist-changed', movieId: $movieId, inWatchlist: false);
     }
 
-    // A movie marked as watched has left the watchlist: render again without it.
     #[On('movie-watched')]
     public function movieWatched(): void {}
 
@@ -52,7 +51,6 @@ class Watchlist extends Component
         $this->page = max(1, $this->page);
         $result = $this->fromService('watchlist', fn () => $engagement->watchlist($this->page, self::PER_PAGE));
 
-        // Removing the last movie of the last page: show the page before it.
         if ($result !== null && $result['data'] === [] && $this->page > $result['meta']['last_page']) {
             $this->page = max(1, $result['meta']['last_page']);
             $result = $this->fromService('watchlist', fn () => $engagement->watchlist($this->page, self::PER_PAGE));
@@ -61,7 +59,6 @@ class Watchlist extends Component
         $movieIds = array_column($result['data'] ?? [], 'movie_id');
         $cards = $this->fromService('catalog', fn () => $catalog->movies($movieIds), []);
 
-        // One call for every "Mark as watched" button of the page (a movie can be in the watchlist to watch again).
         $watched = $movieIds === [] ? [] : $this->fromService('history', fn () => $engagement->historyContains($movieIds));
 
         return view('livewire.engagement.watchlist', [

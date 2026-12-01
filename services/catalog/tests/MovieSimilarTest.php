@@ -39,7 +39,6 @@ class MovieSimilarTest extends TestCase
                 return Http::response([], $this->status);
             }
 
-            // /recommendations answers 900710001…; /similar (the fallback) answers 900720001….
             $recommendations = str_ends_with(parse_url($request->url(), PHP_URL_PATH), '/recommendations');
 
             if ($recommendations && $this->noRecommendations) {

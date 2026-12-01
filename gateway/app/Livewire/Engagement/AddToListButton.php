@@ -23,7 +23,6 @@ class AddToListButton extends Component
     #[Locked]
     public string $movieId;
 
-    /** The movie page's action row (1340): a 48 px icon button, its label for screen readers only. */
     #[Locked]
     public bool $iconOnly = false;
 

@@ -18,12 +18,10 @@ Chart.register(ArcElement, BarController, BarElement, CategoryScale, DoughnutCon
 
 const charts = new WeakMap();
 
-/** A theme colour from resources/css/app.css, e.g. token('cerulean-light'). */
 function token(name) {
     return getComputedStyle(document.documentElement).getPropertyValue(`--color-${name}`).trim();
 }
 
-/** Daily counts (1347): straight segments between days (no smoothing that invents values) and a point for each day. */
 function lineChart(data) {
     const blue = token('cerulean-light');
 
@@ -73,7 +71,6 @@ function barChart(data) {
     };
 }
 
-/** Each slice in its own colour (data.colors: theme token names); the numbers are written next to it in the view. */
 function doughnutChart(data) {
     return {
         type: 'doughnut',
@@ -98,7 +95,6 @@ export function mountAdminChart(root) {
             ...config.options,
             responsive: true,
             maintainAspectRatio: false,
-            // The entrance animation is decoration: none with reduced motion (1347).
             animation: prefersReducedMotion() ? false : { duration: 450 },
             plugins: { legend: { display: false }, tooltip: { displayColors: false } },
         },

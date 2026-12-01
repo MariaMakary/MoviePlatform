@@ -10,7 +10,6 @@
     @if ($loggedIn && $this->isUnavailable('history'))
         <x-service-unavailable :service="$unavailable['history']" :retry="true" compact />
     @elseif ($loggedIn && ! $checked)
-        {{-- State not loaded yet --}}
     @else
         <button type="button" wire:click="{{ $loggedIn ? 'open' : 'logIn' }}" wire:loading.attr="disabled"
                 title="{{ $watchedAt ? 'Mark as watched again' : 'Mark as watched' }}"
@@ -30,7 +29,6 @@
         <x-modal :name="$modal" title="Mark as watched" max-width="sm">
             <form wire:submit="save" id="{{ $modal }}-form" class="space-y-3">
                 <p>When did you watch it? This also removes the movie from your watchlist.</p>
-                {{-- Not x-input: its id is the field name, and a watchlist page has one of these modals per movie --}}
                 <div>
                     <label for="{{ $modal }}-date" class="block text-sm font-medium text-fg">Date</label>
                     <input id="{{ $modal }}-date" type="date" wire:model="date" max="{{ $today }}" required

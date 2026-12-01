@@ -7,10 +7,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * One feed entry, built from an Engagement event (task 1213). `subject_id` is the Engagement rating, review or list id
- * (the movie id for a watch, which has no id of its own); `data` holds what the feed shows (score, excerpt, title…).
- */
 class Activity extends Model
 {
     use HasUuids;
@@ -26,13 +22,11 @@ class Activity extends Model
         'author_blocked' => 'boolean',
     ];
 
-    /** Hides the activity of a user an admin blocked (user.blocked); user.unblocked shows it again. */
     public function scopeAuthorNotBlocked(Builder $query): Builder
     {
         return $query->where('activities.author_blocked', false);
     }
 
-    /** Only what the author shows to others: each type needs its privacy setting on (no saved settings = all on). */
     public function scopeAllowedByPrivacy(Builder $query): Builder
     {
         return $query->select('activities.*')

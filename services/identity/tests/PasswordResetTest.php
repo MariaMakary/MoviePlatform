@@ -59,7 +59,6 @@ class PasswordResetTest extends TestCase
         ]);
     }
 
-    // Asks for a link and returns the token from the emailed URL.
     private function tokenFromEmail(string $email = 'maria@example.com'): string
     {
         Mail::fake();

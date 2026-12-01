@@ -17,10 +17,6 @@ use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
-/**
- * /admin/users: user management (1273), on Identity's admin endpoints (1271). Blocking and deleting go through Identity
- * only: its events make Engagement, Social, Intelligence and Notification hide or delete the user's data.
- */
 #[Layout('layouts.admin')]
 #[Title('Users · Admin')]
 class Users extends Component
@@ -42,14 +38,12 @@ class Users extends Component
     #[Url(except: 1)]
     public int $page = 1;
 
-    /** The action waiting for confirmation in the modal: block, unblock or delete, on $pendingId. */
     #[Locked]
     public ?string $pendingAction = null;
 
     #[Locked]
     public ?string $pendingId = null;
 
-    /** Only shown in the modal and the message. */
     #[Locked]
     public string $pendingName = '';
 
@@ -57,7 +51,6 @@ class Users extends Component
 
     public ?string $error = null;
 
-    // A new search starts again from the first page.
     public function updatedQ(): void
     {
         $this->page = 1;
@@ -70,7 +63,6 @@ class Users extends Component
 
     public function confirm(string $action, string $userId, string $name): void
     {
-        // The admin's own row has no buttons; Identity refuses it too (422).
         if (! in_array($action, self::ACTIONS, true) || $userId === $this->ownId()) {
             return;
         }

@@ -1,4 +1,3 @@
-{{-- One notification, in the bell dropdown ($compact) and on the notifications page. Clicking marks it read and opens its link. --}}
 @php($unread = $notification['read_at'] === null)
 
 <button type="button" wire:click="open('{{ $notification['id'] }}')" wire:loading.attr="disabled" wire:target="open('{{ $notification['id'] }}')" wire:key="notification-{{ $notification['id'] }}"

@@ -65,8 +65,6 @@ paths:
                 $ref: '#/components/schemas/Health'
               example: {status: degraded, service: social, database: fail, rabbitmq: ok}
 
-  # Follows
-
   /api/follow/{userId}:
     parameters:
       - $ref: '#/components/parameters/FollowedUserIdPath'
@@ -208,8 +206,6 @@ paths:
         '422':
           $ref: '#/components/responses/ValidationFailed'
 
-  # Privacy
-
   /api/privacy:
     get:
       tags: [Privacy]
@@ -262,8 +258,6 @@ paths:
           $ref: '#/components/responses/PrivacyData'
         '422':
           $ref: '#/components/responses/ValidationFailed'
-
-  # Activity
 
   /api/feed:
     get:
@@ -326,8 +320,6 @@ paths:
                   - {user_id: 0193a7c0-2222-7aaa-8bbb-000000000002, activities: 12}
         '401':
           $ref: '#/components/responses/Unauthenticated'
-
-  # Movie nights
 
   /api/movie-nights:
     post:
@@ -552,8 +544,6 @@ paths:
         '422':
           $ref: '#/components/responses/ValidationFailed'
 
-  # Shortlist and voting
-
   /api/movie-nights/{id}/candidates:
     post:
       tags: [Shortlist and voting]
@@ -651,8 +641,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/ValidationFailed'
-
-  # Chat rooms
 
   /api/rooms:
     get:
@@ -807,8 +795,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/ValidationFailed'
-
-  # Admin
 
   /api/stats:
     get:

@@ -8,7 +8,6 @@ use App\Services\Clients\NotificationClient;
 use App\Services\NotificationLink;
 use Illuminate\Support\Str;
 
-/** Actions shared by the navbar bell and the notifications page. Needs WithServiceFallback. */
 trait ReadsNotifications
 {
     public function open(string $id): void

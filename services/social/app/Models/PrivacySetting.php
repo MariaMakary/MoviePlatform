@@ -4,7 +4,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-/** What a user shows on their public profile. No row means the defaults (everything shown). */
 class PrivacySetting extends Model
 {
     public const FIELDS = ['show_reviews', 'show_ratings', 'show_lists', 'show_history'];

@@ -18,7 +18,6 @@
                     <li wire:key="in-list-{{ $list['id'] }}">
                         <a href="{{ route('lists.show', $list['id']) }}"
                            class="group flex min-h-11 items-center gap-3 rounded-lg py-2 focus-visible:ring-2 focus-visible:ring-cerulean focus-visible:outline-none">
-                            {{-- The list's first posters, overlapping; nothing when Catalog is down --}}
                             <span class="flex shrink-0 -space-x-3" aria-hidden="true">
                                 @foreach (array_slice($list['first_movie_ids'], 0, $stacked) as $movieId)
                                     @if ($posters[$movieId] ?? null)

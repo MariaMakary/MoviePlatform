@@ -9,7 +9,6 @@ use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
-/** The "Similar movies" row of the movie page. Catalog or TMDB down shows the unavailable box in its place. */
 class SimilarMovies extends Component
 {
     use LoadsWatchlistState;

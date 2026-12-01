@@ -5,16 +5,8 @@ namespace App\Livewire\Concerns;
 use App\Services\AuthSession;
 use App\Services\Clients\SocialClient;
 
-/**
- * One Social call for the Follow buttons of a list of people, instead of one follow-stats call per button.
- * Needs WithServiceFallback; a failure marks the 'follow' section unavailable.
- */
 trait LoadsFollowStatus
 {
-    /**
-     * @param  array<array{id: string}>  $users
-     * @return array<string, bool>|null  user id => is_following; [] for guests; null when Social is down
-     */
     protected function followStatus(array $users): ?array
     {
         $me = app(AuthSession::class)->user();

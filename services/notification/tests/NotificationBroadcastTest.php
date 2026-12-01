@@ -37,7 +37,6 @@ class NotificationBroadcastTest extends TestCase
     {
         parent::setUp();
 
-        // The test's own transaction is level 1, so "after commit" means back to level 1 here.
         DB::connection()->setTransactionManager(new class extends DatabaseTransactionsManager
         {
             public function afterCommitCallbacksShouldBeExecuted($level)

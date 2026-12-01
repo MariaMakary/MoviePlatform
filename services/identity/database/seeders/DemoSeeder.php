@@ -8,10 +8,6 @@ use Illuminate\Support\Facades\DB;
 use MoviePlatform\Common\Seeding\DemoData;
 use RuntimeException;
 
-/**
- * The demo users of seeds/demo.json (task 1289), with their favourite genres. Same ids in every service.
- * Running it again replaces the demo users and leaves everyone else alone. Never in production.
- */
 class DemoSeeder extends Seeder
 {
     public function run(): void

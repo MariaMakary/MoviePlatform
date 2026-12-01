@@ -9,7 +9,6 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
-/** Followers and following counts of one user, linking to the lists. Reloads when a follow button changes. */
 class FollowStats extends Component
 {
     use WithServiceFallback;

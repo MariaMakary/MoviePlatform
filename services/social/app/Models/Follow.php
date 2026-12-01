@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
-/** One row per follow. The primary key is (follower_id, following_id), so rows are changed through queries only. */
 class Follow extends Model
 {
     public const UPDATED_AT = null;

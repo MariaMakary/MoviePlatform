@@ -23,9 +23,7 @@
         </x-button>
     </div>
 
-    {{-- Phones: the map above the list (1341) --}}
     <div class="grid gap-4 lg:grid-cols-3">
-        {{-- isolate: keeps Leaflet's high z-indexes under the sticky navbar --}}
         <div data-map class="isolate h-[45vh] min-h-80 overflow-hidden rounded-2xl border border-line bg-jet lg:col-span-2 lg:h-[70vh]"
              role="region" aria-label="Map of cinemas near you"></div>
 

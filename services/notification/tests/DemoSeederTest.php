@@ -19,7 +19,6 @@ class DemoSeederTest extends TestCase
         $this->app->make(DemoSeeder::class)->run();
         $this->app->make(DemoSeeder::class)->run();
 
-        // 5 welcomes + 7 new followers + 3 invitations + 2 answers.
         $this->assertSame(17, DB::table('notifications')->where('user_id', 'like', '0193a7c0-de00-%')->count());
 
         $lina = DB::table('notifications')->where('user_id', self::LINA)->orderBy('created_at')->get();

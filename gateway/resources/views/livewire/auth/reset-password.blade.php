@@ -10,7 +10,6 @@
         <x-service-unavailable :service="$unavailable['identity']" />
     @endif
 
-    {{-- A link that is incomplete, used or expired: the user needs a new one. Identity puts that error on "token". --}}
     @if ($brokenLink || $errors->hasAny(['token', 'email']))
         <div role="alert" class="space-y-3 rounded-2xl border border-neon-rose/40 bg-neon-rose/10 p-6 text-center">
             <p class="font-semibold text-fg">This password reset link is invalid or has expired.</p>

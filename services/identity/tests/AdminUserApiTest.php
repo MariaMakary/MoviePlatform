@@ -37,7 +37,6 @@ class AdminUserApiTest extends TestCase
 
         $this->emptyOutbox();
 
-        // Inside the test transaction: local accounts never change the lists.
         DB::table('users')->delete();
 
         Carbon::setTestNow('2026-11-10T10:00:00Z');
@@ -83,8 +82,6 @@ class AdminUserApiTest extends TestCase
         return array_column($this->outboxEvents(), 0);
     }
 
-    // --- Who ---
-
     public function test_a_normal_user_gets_403_on_every_endpoint(): void
     {
         $other = User::factory()->create();
@@ -109,8 +106,6 @@ class AdminUserApiTest extends TestCase
         $this->json('PATCH', "/api/admin/users/{$this->maria->id}/block")->seeStatusCode(401);
         $this->json('DELETE', "/api/admin/users/{$this->maria->id}")->seeStatusCode(401);
     }
-
-    // --- GET /api/admin/users ---
 
     public function test_the_list_has_every_user_newest_first_with_email_role_and_status(): void
     {
@@ -162,8 +157,6 @@ class AdminUserApiTest extends TestCase
         $this->seeStatusCode(422);
         $this->assertArrayHasKey('q', $this->body()['errors']);
     }
-
-    // --- block / unblock ---
 
     public function test_block_sets_is_blocked_and_publishes_user_blocked_after_the_commit(): void
     {
@@ -239,8 +232,6 @@ class AdminUserApiTest extends TestCase
         $this->json('PATCH', '/api/admin/users/not-a-uuid/block', [], $this->as($this->admin))->seeStatusCode(404);
         $this->assertSame([], $this->outboxEvents());
     }
-
-    // --- DELETE ---
 
     public function test_delete_removes_the_user_and_their_data_and_publishes_user_deleted(): void
     {

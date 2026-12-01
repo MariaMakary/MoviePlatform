@@ -25,13 +25,11 @@ class Review extends Model
         'author_blocked' => false,
     ];
 
-    /** Shown in public lists only when neither an admin (is_hidden) nor user.blocked (author_blocked) hid it. */
     public function scopeVisible(Builder $query): Builder
     {
         return $query->where('is_hidden', false)->where('author_blocked', false);
     }
 
-    /** Adds `author_score`: the author's rating of the same movie, or null. */
     public function scopeWithAuthorScore(Builder $query): Builder
     {
         return $query->addSelect([

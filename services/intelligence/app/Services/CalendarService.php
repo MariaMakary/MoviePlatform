@@ -5,15 +5,10 @@ namespace App\Services;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
-/**
- * Builds "add to calendar" exports of one event: an RFC 5545 .ics file and a Google Calendar link.
- */
 class CalendarService
 {
-    /** Length of a timed event sent without an end (about one movie). */
     private const DEFAULT_DURATION_MINUTES = 120;
 
-    /** RFC 5545 3.1: content lines are at most 75 octets, longer ones are folded. */
     private const LINE_LIMIT = 75;
 
     private const GOOGLE_URL = 'https://calendar.google.com/calendar/render';
@@ -44,7 +39,6 @@ class CalendarService
             $lines[] = 'LOCATION:'.$this->escape($event['location']);
         }
         if (! empty($event['url'])) {
-            // URL is a URI value, not TEXT: it is not escaped (RFC 5545 3.8.4.6).
             $lines[] = 'URL:'.$event['url'];
         }
 
@@ -76,12 +70,6 @@ class CalendarService
         return (Str::slug($event['title']) ?: 'event').'.ics';
     }
 
-    /**
-     * Start and end formatted for both exports. All-day events use dates with an exclusive end (the day after the
-     * last day); timed events use UTC date-times.
-     *
-     * @return array{0: string, 1: string, 2: bool}
-     */
     private function period(array $event): array
     {
         $allDay = (bool) ($event['all_day'] ?? false);
@@ -100,7 +88,6 @@ class CalendarService
         return [$start->format('Ymd\THis\Z'), $end->format('Ymd\THis\Z'), false];
     }
 
-    /** RFC 5545 3.3.11: escape backslashes, semicolons, commas and newlines in TEXT values. */
     private function escape(string $text): string
     {
         return strtr($text, [
@@ -113,7 +100,6 @@ class CalendarService
         ]);
     }
 
-    /** RFC 5545 3.1: split lines longer than 75 octets with CRLF + space, never inside a UTF-8 character. */
     private function fold(string $line): string
     {
         $folded = '';
@@ -127,7 +113,7 @@ class CalendarService
 
             $folded .= substr($line, 0, $cut)."\r\n ";
             $line = substr($line, $cut);
-            $limit = self::LINE_LIMIT - 1; // the leading space counts
+            $limit = self::LINE_LIMIT - 1;
         }
 
         return $folded.$line;

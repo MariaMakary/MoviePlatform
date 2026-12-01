@@ -25,18 +25,12 @@ class MovieService
 
     public const SIMILAR_LIMIT = 12;
 
-    /** Search sorts, always descending; the first one is the default. */
     public const SEARCH_SORTS = ['popularity', 'vote_average', 'release_date'];
 
-    /** Below this many local matches, a text search also asks TMDB. */
     private const ENOUGH_LOCAL_RESULTS = 10;
 
     public function __construct(private TmdbClient $tmdb, private MovieSyncService $sync) {}
 
-    /**
-     * A movie with everything its page shows. A TMDB movie that was never synced (created from a list) or whose sync
-     * is older than RESYNC_AFTER_DAYS is synced first; if TMDB fails, the local copy is served.
-     */
     public function find(string $id): Movie
     {
         $movie = Movie::findOrFail($id);
@@ -62,7 +56,6 @@ class MovieService
             ->values();
     }
 
-    /** The ids a taste profile is built from: genres, top-billed cast and directors. */
     public function features(string $id): array
     {
         $movie = $this->find($id);
@@ -74,10 +67,6 @@ class MovieService
         ];
     }
 
-    /**
-     * Up to SIMILAR_LIMIT movies TMDB finds similar to $id, as local movies (created from the list data when new).
-     * A movie without a tmdb_id (added by an admin) has none. Used by the public and the internal similar endpoints.
-     */
     public function similar(string $id): Collection
     {
         $movie = Movie::findOrFail($id);
@@ -96,11 +85,6 @@ class MovieService
         return $this->fromTmdbList($this->tmdb->popular($page), $page);
     }
 
-    /**
-     * TMDB's upcoming movies still to come. The list's date is TMDB's release date in TMDB_REGION, but a card shows the
-     * date saved on the movie (its first release anywhere), which can be earlier: both must be in the future, so
-     * Upcoming never shows a past date (task 1334). Past movies are not imported.
-     */
     public function upcoming(int $page): array
     {
         $list = $this->tmdb->upcoming($page);
@@ -119,10 +103,6 @@ class MovieService
         return $upcoming;
     }
 
-    /**
-     * Local movies matching every given filter (q, genre, year), sorted descending. A text search with few local
-     * matches first imports TMDB's first page of results, created from the list data like popular and upcoming.
-     */
     public function search(array $filters, int $page): LengthAwarePaginator
     {
         $filters['q'] = trim($filters['q'] ?? '');
@@ -144,7 +124,6 @@ class MovieService
             ->paginate(self::PER_PAGE, ['*'], 'page', $page);
     }
 
-    /** The most popular local movies in any of the genres, given by name and/or Catalog id. */
     public function discover(array $genreNames, array $excludeIds, int $limit, array $genreIds = []): Collection
     {
         return Movie::with('genres')
@@ -166,7 +145,6 @@ class MovieService
             ->when($filters['year'] ?? null, fn (Builder $query, $year) => $query->whereBetween('release_date', ["$year-01-01", "$year-12-31"]));
     }
 
-    // Only the allowed columns ever reach the SQL.
     private function sortColumn(string $sort): string
     {
         return match ($sort) {
@@ -176,7 +154,6 @@ class MovieService
         };
     }
 
-    // A typed % or _ is searched as itself, not as a LIKE wildcard.
     private function escapeLike(string $text): string
     {
         return str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $text);
@@ -200,11 +177,6 @@ class MovieService
         ];
     }
 
-    /**
-     * The local movies for TMDB list results (`['movie' => […], 'genre_tmdb_ids' => […]]`), in the same order.
-     * A movie seen for the first time is created from the list data, without an extra TMDB call. A movie already saved
-     * takes the list's current rating, so cards never show the rating from its first import (unless an admin edited it).
-     */
     public function ensureLocal(array $results): Collection
     {
         $tmdbIds = array_map(fn (array $result) => $result['movie']['tmdb_id'], $results);
@@ -225,7 +197,6 @@ class MovieService
         ))->load('genres');
     }
 
-    /** No rating in the list (null) leaves the saved one; an unchanged rating writes nothing. */
     private function refreshRating(Movie $movie, ?float $voteAverage): void
     {
         if ($movie->is_edited || $voteAverage === null || (float) $movie->vote_average === $voteAverage) {

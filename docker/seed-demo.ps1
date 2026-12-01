@@ -1,6 +1,3 @@
-# Seeds the demo data of seeds/demo.json into all six databases, in the order they depend on (task 1289).
-# Run from the repository root: .\docker\seed-demo.ps1   (add -Fresh to wipe every database first)
-# Catalog must be running for Intelligence (it reads each movie's genres and people from it).
 param([switch]$Fresh)
 
 $ErrorActionPreference = 'Stop'

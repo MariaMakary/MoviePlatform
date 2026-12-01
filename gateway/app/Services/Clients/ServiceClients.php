@@ -2,7 +2,6 @@
 
 namespace App\Services\Clients;
 
-/** Every service the Gateway calls, with its client, in the order pages list them (health checks). */
 final class ServiceClients
 {
     public const ALL = [

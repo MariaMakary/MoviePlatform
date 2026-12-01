@@ -164,7 +164,6 @@ class UserEventsHandlerTest extends TestCase
 
     public function test_a_deleted_user_loses_everything_social_keeps_about_them(): void
     {
-        // Bob's own things
         $this->follow(self::ME, self::BOB);
         $this->follow(self::BOB, self::ANA);
         DB::table('privacy_settings')->insert(['user_id' => self::BOB, 'show_reviews' => false, 'show_ratings' => true, 'show_lists' => true, 'show_history' => true]);
@@ -172,21 +171,18 @@ class UserEventsHandlerTest extends TestCase
         $bobsNight = $this->night(self::BOB);
         $this->participant($bobsNight, self::ME, 'accepted');
 
-        // Bob on my night: invited, proposed a movie and voted for it
         $myNight = $this->night(self::ME);
         $this->participant($myNight, self::BOB, 'accepted');
         $bobsPick = $this->candidate($myNight, self::BOB);
         DB::table('votes')->insert(['movie_night_id' => $myNight, 'user_id' => self::BOB, 'candidate_id' => $bobsPick]);
         DB::table('votes')->insert(['movie_night_id' => $myNight, 'user_id' => self::ME, 'candidate_id' => $bobsPick]);
 
-        // Chat
         $room = (string) Str::uuid();
         DB::table('rooms')->insert(['id' => $room, 'movie_id' => self::MOVIE, 'name' => 'Inception', 'created_at' => Carbon::now()]);
         foreach ([self::BOB, self::ME] as $author) {
             DB::table('messages')->insert(['id' => (string) Str::uuid(), 'room_id' => $room, 'user_id' => $author, 'body' => 'Hi', 'created_at' => Carbon::now()]);
         }
 
-        // What must stay
         $this->follow(self::ME, self::ANA);
         $anas = $this->activity(self::ANA);
 

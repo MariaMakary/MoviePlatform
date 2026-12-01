@@ -25,7 +25,6 @@ class AppServiceProvider extends ServiceProvider
     {
         Livewire::addPersistentMiddleware([RequireLogin::class, RequireAdmin::class]);
 
-        // 'throttle:web' on every web request (config/throttle.php): per logged-in user, else per IP.
         RateLimiter::for('web', function (Request $request) {
             $limit = config('throttle.web');
 
@@ -33,7 +32,6 @@ class AppServiceProvider extends ServiceProvider
                 ->by(app(AuthSession::class)->user()['id'] ?? $request->ip());
         });
 
-        // Only for /broadcasting/auth: the Gateway has no user table, the logged-in user lives in the session.
         Auth::viaRequest('session-user', function () {
             $user = app(AuthSession::class)->user();
 
