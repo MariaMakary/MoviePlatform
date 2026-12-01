@@ -221,11 +221,12 @@ class SocialLoginTest extends TestCase
     public function test_an_unverified_google_email_is_never_linked(): void
     {
         User::factory()->create(['email' => 'maria@example.com']);
+        $before = SocialAccount::count();
 
         $error = $this->failure(fn () => $this->login(SocialProvider::Google, $this->google(raw: ['email_verified' => false])));
 
         $this->assertSame(SocialLoginError::NoEmail, $error);
-        $this->assertSame(0, SocialAccount::count());
+        $this->assertSame($before, SocialAccount::count());
     }
 
     public function test_a_blocked_user_cannot_log_in_or_link_an_account(): void
@@ -307,10 +308,12 @@ class SocialLoginTest extends TestCase
 
     public function test_a_cancelled_login_goes_back_to_the_login_page(): void
     {
+        $before = SocialAccount::count();
+
         $location = $this->socialCallback('github', $this->github(), ['error' => 'access_denied']);
 
         $this->assertSame('http://gateway.test/login?error=cancelled', $location);
-        $this->assertSame(0, SocialAccount::count());
+        $this->assertSame($before, SocialAccount::count());
     }
 
     public function test_a_code_the_provider_rejects_counts_as_cancelled(): void

@@ -22,6 +22,7 @@
         .$variants[$variant].' '.$sizes[$size];
 
     $target = $attributes->get('wire:target') ?? $attributes->get('wire:click');
+    $target = $target ? html_entity_decode($target, ENT_QUOTES | ENT_HTML5) : null;
     $target = $target && ! str_starts_with($target, '$dispatch') ? $target : null;
 
     if ($target) {

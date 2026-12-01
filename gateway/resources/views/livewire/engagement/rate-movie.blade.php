@@ -4,6 +4,7 @@
     $myScore = $summary['my_score'] ?? null;
 @endphp
 
+<div class="contents">
 @if ($card)
 <section aria-labelledby="your-rating-title" class="rounded-2xl border border-line bg-surface-1 p-5 sm:p-6">
 <div class="space-y-3.5" wire:key="rating-card-{{ $myScore ?? 0 }}"
@@ -105,3 +106,4 @@
     @endif
 </div>
 @endif
+</div>
