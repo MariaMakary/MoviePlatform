@@ -4,7 +4,6 @@ namespace App\Http\Requests;
 
 class UpdateMovieRequest
 {
-    /** TMDB has 19 movie genres; the cap only stops a huge list (one `exists` query per id). */
     public const MAX_GENRES = 20;
 
     public static function rules(): array

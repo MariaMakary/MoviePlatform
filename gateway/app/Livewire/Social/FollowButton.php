@@ -13,11 +13,6 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
-/**
- * Follow / Unfollow for one user. Hidden on the user's own profile; a guest is sent to log in.
- * Lists pass `following` from one bulk call; the button calls follow-stats itself only when nothing was passed.
- * Dispatches `follow-changed` (userId, following) so the counts on the page update.
- */
 class FollowButton extends Component
 {
     use RedirectsGuestsToLogin;
@@ -59,7 +54,6 @@ class FollowButton extends Component
         try {
             $follow ? $social->follow($this->userId) : $social->unfollow($this->userId);
         } catch (ValidationException) {
-            // Already following (followed in another tab): the button was out of date.
         } catch (ServiceUnavailable) {
             $this->error = "Couldn't update it. Try again.";
 

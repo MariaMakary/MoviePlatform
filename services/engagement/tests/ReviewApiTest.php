@@ -99,7 +99,6 @@ class ReviewApiTest extends TestCase
         $this->expectException(QueryException::class);
         $this->expectExceptionMessage('reviews_sentiment_label_check');
 
-        // Straight to the table: the model's enum cast would already refuse it in PHP.
         DB::table('reviews')->insert([
             'id' => '0193a7d1-6666-7aaa-8bbb-000000000999', 'user_id' => self::ME, 'movie_id' => self::MOVIE,
             'body' => self::BODY, 'sentiment_label' => 'angry',

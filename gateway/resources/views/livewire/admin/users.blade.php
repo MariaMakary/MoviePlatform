@@ -36,7 +36,6 @@
             <p class="text-sm text-muted">{{ number_format($total) }} {{ Str::plural('user', $total) }}</p>
 
             @php
-                // Each user once, for the table (from sm) and the cards (phones): the admin's own row has no actions.
                 $rows = array_map(function (array $user) use ($ownId) {
                     $name = Js::from($user['name']);
                     $toggle = $user['is_blocked'] ? 'unblock' : 'block';
@@ -95,7 +94,6 @@
                 </table>
             </div>
 
-            {{-- Phones: one card per user, its actions as full-width buttons (1348). --}}
             <ul class="space-y-3 sm:hidden">
                 @foreach ($rows as $user)
                     <li wire:key="admin-user-card-{{ $user['id'] }}" class="space-y-3 rounded-[14px] border border-line bg-surface-1 p-4">

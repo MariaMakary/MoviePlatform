@@ -23,7 +23,6 @@ class ReviewAnalyzedHandlerTest extends TestCase
 
     private AMQPChannel $channel;
 
-    /** What the consumer answered RabbitMQ: 'ack', or 'reject' (no requeue = to the DLQ). */
     private array $answers = [];
 
     protected function setUp(): void

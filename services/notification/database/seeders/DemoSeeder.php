@@ -12,11 +12,6 @@ use Illuminate\Support\Facades\DB;
 use MoviePlatform\Common\MovieNights\ParticipantStatus;
 use MoviePlatform\Common\Seeding\DemoData;
 
-/**
- * The demo users' notifications for seeds/demo.json (task 1289): welcome, new followers and movie night invitations,
- * made by replaying the events through the real handlers, at the time each event happened. The two newest stay unread.
- * Running it again replaces the demo users' notifications and leaves everyone else alone. Never in production.
- */
 class DemoSeeder extends Seeder
 {
     private const UNREAD = 2;
@@ -48,7 +43,6 @@ class DemoSeeder extends Seeder
         $this->command?->info(DB::table('notifications')->whereIn('user_id', $userIds)->count().' demo notifications.');
     }
 
-    /** [handler, data, occurred_at], oldest first. */
     private function events(DemoData $demo, callable $user): array
     {
         $events = [];

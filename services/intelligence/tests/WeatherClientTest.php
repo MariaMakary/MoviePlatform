@@ -167,7 +167,6 @@ class WeatherClientTest extends TestCase
             }
         }
 
-        // Open-Meteo down while Nominatim works: still 503, and the city is not even asked.
         $this->assertSame(0, $this->sent('nominatim.openstreetmap.org'));
     }
 
@@ -201,7 +200,6 @@ class WeatherClientTest extends TestCase
         $this->cityStatus = 429;
         $this->assertNull($this->client()->current(33.89, 35.50)['city']);
 
-        // Nominatim is back a minute later: the city is asked again, the weather still comes from the cache.
         $this->cityStatus = 200;
         Carbon::setTestNow(Carbon::now()->addMinute());
         $this->assertSame('Beirut', $this->client()->current(33.89, 35.50)['city']);

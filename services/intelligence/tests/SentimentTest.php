@@ -181,7 +181,7 @@ class SentimentTest extends TestCase
 
     public function test_an_admin_can_analyze_a_text(): void
     {
-        $before = SentimentResult::count(); // the local database can already hold results
+        $before = SentimentResult::count();
 
         $this->json('POST', '/api/sentiment/analyze', ['text' => 'What a wonderful film.'], $this->token('admin'))
             ->seeStatusCode(200)

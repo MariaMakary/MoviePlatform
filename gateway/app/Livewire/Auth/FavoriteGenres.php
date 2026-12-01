@@ -10,10 +10,6 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-/**
- * Favorite genre picker: a full page right after registration (/profile/genres, with "Skip for now"), and a section of the
- * profile page (`<livewire:auth.favorite-genres embedded />`). Genres come from Catalog, the choice is saved in Identity.
- */
 #[Title('Your favorite genres')]
 class FavoriteGenres extends Component
 {
@@ -24,10 +20,8 @@ class FavoriteGenres extends Component
     #[Locked]
     public bool $embedded = false;
 
-    /** Selected Catalog genre ids. */
     public array $selected = [];
 
-    /** The ids last saved in Identity, to show them by name. */
     #[Locked]
     public array $saved = [];
 

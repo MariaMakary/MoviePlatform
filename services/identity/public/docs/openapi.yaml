@@ -45,7 +45,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Health'
 
-  # ---------------------------------------------------------------- Authentication
   /api/register:
     post:
       tags: [Authentication]
@@ -198,7 +197,6 @@ paths:
         '422':
           $ref: '#/components/responses/ValidationFailed'
 
-  # ---------------------------------------------------------------- Profile
   /api/me/avatar:
     post:
       tags: [Profile]
@@ -313,7 +311,6 @@ paths:
         '422':
           $ref: '#/components/responses/ValidationFailed'
 
-  # ---------------------------------------------------------------- Password reset
   /api/password/forgot:
     post:
       tags: [Password reset]
@@ -401,7 +398,6 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyAttempts'
 
-  # ---------------------------------------------------------------- Users
   /api/users/{id}:
     get:
       tags: [Users]
@@ -466,7 +462,6 @@ paths:
         '422':
           $ref: '#/components/responses/ValidationFailed'
 
-  # ---------------------------------------------------------------- Admin
   /api/admin/users:
     get:
       tags: [Admin]

@@ -11,7 +11,6 @@ use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
-/** Opened from the link in the reset email: /reset-password?token=…&email=… */
 #[Title('Choose a new password')]
 class ResetPassword extends Component
 {

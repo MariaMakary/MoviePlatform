@@ -29,7 +29,6 @@ class StatsApiTest extends TestCase
         config(['jwt.public_key_path' => base_path('tests/Fixtures/jwt/test-public.pem')]);
         Carbon::setTestNow('2026-11-18T12:00:00Z');
 
-        // Inside the test transaction: local data never changes the numbers.
         foreach (['activities', 'messages', 'rooms', 'follows', 'movie_nights'] as $table) {
             DB::table($table)->delete();
         }
@@ -113,11 +112,11 @@ class StatsApiTest extends TestCase
 
     public function test_activity_per_day_counts_the_last_30_utc_days_oldest_first(): void
     {
-        $this->activity(self::MARIA, '2026-10-19 23:59:59');   // day 31 ago: left out
-        $this->activity(self::MARIA, '2026-10-20 00:00:00');   // first day
+        $this->activity(self::MARIA, '2026-10-19 23:59:59');
+        $this->activity(self::MARIA, '2026-10-20 00:00:00');
         $this->activity(self::JOE, '2026-11-17 08:00:00');
         $this->activity(self::JOE, '2026-11-17 23:59:59');
-        $this->activity(self::TONIO, '2026-11-18 11:00:00', authorBlocked: true);   // today, a blocked author counts
+        $this->activity(self::TONIO, '2026-11-18 11:00:00', authorBlocked: true);
 
         $days = collect($this->stats()['activity_per_day']);
 
@@ -143,7 +142,7 @@ class StatsApiTest extends TestCase
 
         $roomId = (string) Str::uuid();
         DB::table('rooms')->insert(['id' => $roomId, 'movie_id' => (string) Str::uuid(), 'name' => 'Arrival', 'created_at' => '2026-11-01 10:00:00']);
-        $this->message($roomId, '2026-11-11 11:59:59');   // just over 7 days ago: left out
+        $this->message($roomId, '2026-11-11 11:59:59');
         $this->message($roomId, '2026-11-11 12:00:00');
         $this->message($roomId, '2026-11-18 11:59:00');
 
@@ -156,7 +155,6 @@ class StatsApiTest extends TestCase
 
     public function test_the_10_most_active_users_most_first_with_ties_by_id(): void
     {
-        // users 1..12: user n has n activities, all time (not only the last 30 days)
         foreach (range(1, 12) as $n) {
             foreach (range(1, $n) as $i) {
                 $this->activity($this->user($n), '2026-01-01 10:00:00');
@@ -164,7 +162,7 @@ class StatsApiTest extends TestCase
         }
         $this->activity(self::MARIA, '2026-11-18 10:00:00');
         $this->activity(self::MARIA, '2026-11-18 10:00:00');
-        $this->activity(self::MARIA, '2026-11-18 10:00:00');   // 3, tied with user 3: MARIA's id sorts first
+        $this->activity(self::MARIA, '2026-11-18 10:00:00');
 
         $top = $this->stats()['most_active_users'];
 

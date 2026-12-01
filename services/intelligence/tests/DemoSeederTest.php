@@ -55,7 +55,6 @@ class DemoSeederTest extends TestCase
         $lina = UserTasteProfile::where('user_id', self::LINA)->firstOrFail();
         $this->assertEqualsCanonicalizing([self::INCEPTION => 5, self::INTERSTELLAR => 5, self::MATRIX => 4], $lina->seen_movie_ids);
         $this->assertCount(3, $lina->favorite_genre_ids);
-        // Each movie: +1 watched, then score - 3 for the rating: 3 + 3 + 2.
         $this->assertSame([self::SCI_FI => 8], $lina->genre_weights);
         $this->assertSame(4, DB::table('sentiment_results')->where('review_id', 'like', '0193a7d1-de00-%')->count());
     }

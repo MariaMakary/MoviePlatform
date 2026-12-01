@@ -1,4 +1,3 @@
-{{-- Live updates come through Echo (NotificationCreated). Polling every 30 seconds is only the fallback while the WebSocket is not connected. --}}
 <div class="relative"
      x-data="{
          timer: null,

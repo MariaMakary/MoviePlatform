@@ -1,9 +1,3 @@
-{{--
-    Admin layout (1345, docs/design/mockups/admin-dashboard-mockup.html): a slim top bar (logo, "Admin" tag, Back to
-    KAIA, account menu) and a sidebar; below md the sidebar opens from a menu button in the top bar.
-    An admin page uses it with #[Layout('layouts.admin')] and wraps its view in <x-admin.layout title="…">.
-    The layout only renders on a full page load (never in a Livewire update), so routeIs() finds the current page.
---}}
 @inject('authSession', 'App\Services\AuthSession')
 @php
     $user = $authSession->user();
@@ -58,8 +52,6 @@
     </header>
 
     <div class="md:grid md:min-h-[calc(100dvh-60px)] md:grid-cols-[232px_1fr]">
-        {{-- Desktop: a fixed column. Phones: a panel under the top bar, opened by the menu button. --}}
-        {{-- hidden until Alpine opens it on phones (flex!), so it never flashes open while the page loads --}}
         <nav id="admin-nav" aria-label="Admin"
              class="fixed inset-x-0 top-[60px] z-30 hidden flex-col gap-0.5 border-b border-line bg-jet px-3 py-5 shadow-xl shadow-black/40 max-md:max-h-[calc(100dvh-60px)] max-md:overflow-y-auto md:sticky md:flex md:h-[calc(100dvh-60px)] md:border-r md:border-b-0 md:shadow-none"
              :class="{ 'flex!': nav }" x-on:click.outside="if (window.innerWidth < 768 && ! $event.target.closest('[aria-controls=admin-nav]')) nav = false">

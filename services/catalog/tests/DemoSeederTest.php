@@ -21,7 +21,6 @@ class DemoSeederTest extends TestCase
 
     private function clearDemoTmdbIds(): void
     {
-        // A developer's database may already hold these TMDB rows; the test runs on a clean slate inside its transaction.
         $demo = json_decode(file_get_contents(base_path('../../seeds/demo.json')), true);
         DB::table('movies')->whereIn('tmdb_id', array_column($demo['movies'], 'tmdb_id'))->delete();
         DB::table('genres')->whereIn('tmdb_id', array_column($demo['genres'], 'tmdb_id'))->delete();

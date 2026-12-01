@@ -52,10 +52,6 @@ class TmdbClient
         ], fn ($value) => $value !== null));
     }
 
-    /**
-     * Movies related to $tmdbId (task 1333): TMDB's recommendations (what its users also watched), or its similar
-     * movies (same keywords and genres) when there are none. One cached list; no results when TMDB doesn't know the movie.
-     */
     public function similar(int $tmdbId): array
     {
         return $this->remember("similar:{$tmdbId}", function () use ($tmdbId) {

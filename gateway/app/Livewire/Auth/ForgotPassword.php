@@ -29,7 +29,6 @@ class ForgotPassword extends Component
 
         $this->fromService('identity', fn () => $identity->forgotPassword($this->email));
 
-        // Same message whether the account exists or not.
         $this->sent = ! $this->isUnavailable('identity');
     }
 

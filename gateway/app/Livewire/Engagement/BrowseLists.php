@@ -15,7 +15,6 @@ use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
-/** /lists/browse: everyone's public lists, with one Identity and one Catalog call per page. */
 #[Title('Browse lists')]
 class BrowseLists extends Component
 {
@@ -32,7 +31,6 @@ class BrowseLists extends Component
     #[Url(except: 1)]
     public int $page = 1;
 
-    // A new search starts again from the first page.
     public function updatedQ(): void
     {
         $this->page = 1;
@@ -61,7 +59,6 @@ class BrowseLists extends Component
         ]);
     }
 
-    /** Owner id => {name, avatar}. Identity down, or its lookup missing: the cards still show, without names. */
     private function owners(IdentityClient $identity, array $ids): array
     {
         try {

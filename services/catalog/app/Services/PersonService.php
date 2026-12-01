@@ -17,11 +17,6 @@ class PersonService
 
     public function __construct(private TmdbClient $tmdb, private MovieService $movies) {}
 
-    /**
-     * A person with their filmography. A TMDB person is synced (details and movie credits) on first open, then at
-     * most once every RESYNC_AFTER_DAYS: the people table has no synced_at, so the cache remembers it. If TMDB
-     * fails, the local data is served and the sync is tried again on the next open.
-     */
     public function find(string $id): Person
     {
         $person = Person::findOrFail($id);
@@ -42,12 +37,10 @@ class PersonService
     {
         $data = $this->tmdb->person($person->tmdb_id);
 
-        // No longer on TMDB: keep the local copy.
         if ($data === null) {
             return;
         }
 
-        // Missing movies are created from the credit data, like the popular and upcoming lists do.
         $movies = $this->movies->ensureLocal($data['movies'])->keyBy('tmdb_id');
 
         DB::transaction(function () use ($person, $data, $movies) {
@@ -65,7 +58,6 @@ class PersonService
                 ])
                 ->values();
 
-            // A credit already saved by a movie sync keeps its cast_order.
             if ($rows->isNotEmpty()) {
                 DB::table('movie_person')->upsert($rows->all(), ['movie_id', 'person_id', 'role'], ['character']);
             }

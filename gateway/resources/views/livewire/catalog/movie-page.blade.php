@@ -1,5 +1,3 @@
-{{-- Movie page (1340, mockups movie-desktop.jpg and movie-phone.jpg). Every block that has nothing to show is hidden
-     (no trailer, no cast, in no list); a service that is down shows its notice in its own block only. --}}
 <div class="space-y-12 max-sm:pb-24">
     @if ($this->isUnavailable('movie'))
         <x-service-unavailable :service="$unavailable['movie']" :retry="true" />
@@ -11,7 +9,6 @@
             $rated = (float) ($movie['vote_average'] ?? 0) > 0;
         @endphp
 
-        {{-- Header: backdrop, poster, title, both ratings, year, runtime, genres and the actions --}}
         <section class="relative overflow-hidden" data-header-backdrop>
             @if ($backdrop)
                 <img src="{{ $backdrop }}" alt="" class="absolute inset-0 h-full w-full object-cover object-[center_20%]">
@@ -29,7 +26,6 @@
                 <div class="min-w-0 flex-1">
                     <h1 class="font-display text-4xl leading-[0.95] font-bold wrap-anywhere text-fg sm:text-5xl lg:text-6xl">{{ $movie['title'] }}</h1>
 
-                    {{-- TMDB's rating and the KAIA members' rating, shown separately --}}
                     <p class="mt-3.5 flex flex-wrap items-center gap-x-4.5 gap-y-1.5 text-[15px] text-muted">
                         @if ($rated)
                             <span class="inline-flex items-center gap-1.5 font-semibold text-fg">
@@ -63,8 +59,6 @@
                         </ul>
                     @endif
 
-                    {{-- One set of actions. From sm: a row with "Add to watchlist" as the only pink button. Below sm: a bar
-                         fixed at the bottom of the screen (watchlist, watched, more). Rating is the card below. --}}
                     <div class="flex items-center gap-2.5 sm:mt-6 sm:flex-wrap
                                 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-20 max-sm:gap-2 max-sm:border-t max-sm:border-line max-sm:bg-jet max-sm:px-4 max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
                         <div class="max-sm:flex-1">
@@ -72,7 +66,6 @@
                         </div>
                         <livewire:engagement.mark-watched-button :movie-id="$movie['id']" :in-bar="true" :key="'watched-'.$movie['id']" />
 
-                        {{-- From sm these sit in the row (display: contents); below sm they open from the "More" button. --}}
                         <div class="relative sm:contents" x-data="{ more: false }" x-on:click.outside="more = false" x-on:keydown.escape.window="more = false">
                             <button type="button" x-on:click="more = ! more" :aria-expanded="more.toString()" aria-label="More actions"
                                     class="inline-flex h-12 w-12 items-center justify-center rounded-lg bg-surface-2 text-fg ring-1 ring-line sm:hidden focus-visible:ring-2 focus-visible:ring-cerulean focus-visible:outline-none">
@@ -99,7 +92,6 @@
         </section>
 
         <div class="page-container space-y-12">
-            {{-- Two columns: Overview and trailer; side panel with Director, Details and In lists --}}
             <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-12">
                 <div class="space-y-9">
                     <livewire:engagement.rate-movie :movie-id="$movie['id']" :show-average="false" :card="true" :key="'rating-'.$movie['id']" />
@@ -109,7 +101,6 @@
                         <p class="mt-3.5 max-w-[68ch] text-[17px] leading-relaxed wrap-anywhere text-muted">{{ $movie['overview'] ?? 'No overview yet.' }}</p>
                     </section>
 
-                    {{-- Click to play: YouTube loads only when the play button is pressed. No trailer: hidden. --}}
                     @if ($movie['trailer_key'])
                         <section id="trailer" aria-label="Trailer" x-data="{ playing: false }" wire:ignore
                                  class="relative aspect-video scroll-mt-24 overflow-hidden rounded-2xl bg-black ring-1 ring-line">
@@ -170,12 +161,10 @@
                         </dl>
                     </section>
 
-                    {{-- 1328: hidden when the movie is in no public list --}}
                     <livewire:engagement.movie-lists :movie-id="$movie['id']" :key="'in-lists-'.$movie['id']" />
                 </aside>
             </div>
 
-            {{-- Cast: hidden when there is none --}}
             @if ($movie['cast'] !== [])
                 <section aria-labelledby="cast-title" class="space-y-4">
                     <h2 id="cast-title" class="text-2xl font-bold text-fg sm:text-3xl">Cast</h2>
@@ -195,7 +184,6 @@
                 </section>
             @endif
 
-            {{-- Each section loads and falls back on its own --}}
             <livewire:engagement.movie-reviews :movie-id="$movie['id']" :key="'reviews-'.$movie['id']" />
             <livewire:catalog.similar-movies :movie-id="$movie['id']" :key="'similar-'.$movie['id']" lazy />
         </div>

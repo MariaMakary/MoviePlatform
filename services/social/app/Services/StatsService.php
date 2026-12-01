@@ -9,10 +9,6 @@ use App\Models\MovieNight;
 use Illuminate\Support\Carbon;
 use MoviePlatform\Common\MovieNights\MovieNightStatus;
 
-/**
- * Numbers for the admin dashboard (1267, shown by 1269). Grouped queries on every call, no cache. Every row counts:
- * activity of blocked users too, like Engagement's stats. Days are UTC dates.
- */
 class StatsService
 {
     public const ACTIVITY_DAYS = 30;
@@ -35,7 +31,6 @@ class StatsService
         ];
     }
 
-    /** One {date, count} per day, oldest first, today included; a day without activity has count 0. */
     private function activityPerDay(): array
     {
         $first = Carbon::now('UTC')->startOfDay()->subDays(self::ACTIVITY_DAYS - 1);

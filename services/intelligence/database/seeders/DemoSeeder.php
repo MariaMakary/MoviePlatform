@@ -11,12 +11,6 @@ use MoviePlatform\Common\Exceptions\ServiceUnavailable;
 use MoviePlatform\Common\Seeding\DemoData;
 use RuntimeException;
 
-/**
- * The demo users' taste profiles, recommendations and review sentiment for seeds/demo.json (task 1289).
- * Profiles are built by TasteProfileService from the same events the consumer gets (favourite genres, watches,
- * ratings), so Catalog must be running: it gives each movie's genres and people. Sentiment comes from the file,
- * so no Azure call is needed. Running it again replaces the demo users' rows. Never in production.
- */
 class DemoSeeder extends Seeder
 {
     public function __construct(private TasteProfileService $profiles, private RecommendationService $recommendations) {}
@@ -68,7 +62,6 @@ class DemoSeeder extends Seeder
             .($failed > 0 ? " Recommendations were not computed for $failed users: they are computed on their next rating." : ''));
     }
 
-    /** Watches and ratings, oldest first: [watched|rated, user id, movie id, score]. */
     private function events(DemoData $demo, callable $user, callable $movie): array
     {
         $events = [

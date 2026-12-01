@@ -1,11 +1,8 @@
-/* Cinema map (task 1341, mockups cinemas-desktop.jpg and cinemas-phone.jpg): Leaflet in the Cinema dark tokens. */
-
 .cinema-map .leaflet-container {
     background: var(--color-jet);
     font: inherit;
 }
 
-/* Numbered pins: blue (cerulean); the selected cinema's is pink and larger. */
 .cinema-pin {
     display: grid;
     place-items: center;
@@ -51,7 +48,6 @@
     }
 }
 
-/* The selected cinema's card */
 .cinema-map .leaflet-popup-content-wrapper,
 .cinema-map .leaflet-popup-tip {
     background: var(--color-surface-2);
@@ -78,7 +74,6 @@
     color: var(--color-muted) !important;
 }
 
-/* Zoom buttons: 44 px, dark */
 .cinema-map .leaflet-bar {
     overflow: hidden;
     border: 1px solid var(--color-line) !important;
@@ -116,7 +111,6 @@
     color: var(--color-cerulean-light);
 }
 
-/* The selected cinema in the list: a pink edge and a pink number, on surface-2 */
 .cinema-row.is-selected {
     background: var(--color-surface-2);
 }

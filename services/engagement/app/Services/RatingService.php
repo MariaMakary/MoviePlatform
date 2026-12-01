@@ -11,7 +11,6 @@ class RatingService
 {
     public function __construct(private Outbox $outbox) {}
 
-    // createOrFirst relies on the unique key, so two first ratings at the same time still give one row.
     public function rate(string $userId, string $movieId, int $score): Rating
     {
         return DB::transaction(function () use ($userId, $movieId, $score) {

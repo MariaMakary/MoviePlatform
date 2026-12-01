@@ -7,7 +7,6 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-// Named MovieList because `List` is a reserved word in PHP.
 class MovieList extends Model
 {
     use HasUuids;

@@ -67,7 +67,6 @@ class ActivityHandlerTest extends TestCase
         return $this->deliver('RatingAdded', ['rating_id' => self::RATING, 'user_id' => self::USER, 'movie_id' => self::MOVIE, 'score' => $score], $at);
     }
 
-    /** Only this test's user: the database can already hold other activities (tests run on the real local database). */
     private function mine()
     {
         return Activity::where('user_id', self::USER);

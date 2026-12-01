@@ -31,7 +31,6 @@ class Home extends Component
 
     public array $lastPage = ['popular' => 1, 'upcoming' => 1];
 
-    /** Movie id => in the user's watchlist, for the cards shown so far (logged-in users only). */
     public array $inWatchlist = [];
 
     public function render(): View
@@ -134,7 +133,6 @@ class Home extends Component
         $this->lastPage[$section] = $result['meta']['last_page'];
     }
 
-    // One Engagement call for every card whose state is not known yet (first load, "Load more" or "Try again").
     private function loadWatchlistStates(): void
     {
         $shown = array_column(array_merge(...array_values($this->movies)), 'id');

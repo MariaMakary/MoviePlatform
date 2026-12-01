@@ -5,7 +5,6 @@ namespace App\Http\Requests;
 use App\Enums\SentimentLabel;
 use Illuminate\Validation\Rule;
 
-/** Filters of GET /api/admin/reviews. An empty value (`?sentiment=`) means no filter. */
 class AdminReviewsRequest
 {
     public static function rules(): array

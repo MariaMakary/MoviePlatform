@@ -40,7 +40,6 @@
         <x-empty-state title="No movies found" :description="$q !== '' ? 'No title matches “'.$q.'”.' : 'Import one from TMDB above, or run catalog:sync-popular.'" />
     @else
         @php
-            // Each movie once, for the table (from sm) and the cards (phones).
             $rows = array_map(fn (array $movie) => $movie + [
                 'poster' => $movie['poster_url'] ? \App\Services\TmdbImage::url($movie['poster_path'], 'w92') : null,
                 'year' => $movie['release_date'] ? substr($movie['release_date'], 0, 4) : '–',
@@ -87,7 +86,6 @@
             </table>
         </div>
 
-        {{-- Phones: one card per movie, its actions as full-width buttons (1348). --}}
         <ul class="space-y-3 sm:hidden">
             @foreach ($rows as $movie)
                 <li wire:key="movie-card-{{ $movie['id'] }}" class="space-y-3 rounded-[14px] border border-line bg-surface-1 p-4">
@@ -163,7 +161,6 @@
                             @php($genresInvalid = $errors->has('genre_ids') || $errors->has('genre_ids.*'))
                             @foreach ($genres as $genre)
                                 <label wire:key="genre-{{ $genre['id'] }}" class="flex items-center gap-2 text-sm text-fg">
-                                    {{-- The first box carries the group's error, so focus lands on the group (1362) --}}
                                     <input type="checkbox" value="{{ $genre['id'] }}" wire:model="genre_ids"
                                            @if ($genresInvalid && $loop->first) aria-invalid="true" aria-describedby="genre_ids-error" @endif
                                            class="h-4 w-4 rounded border-line-strong bg-surface-1 text-cerulean focus:ring-cerulean">

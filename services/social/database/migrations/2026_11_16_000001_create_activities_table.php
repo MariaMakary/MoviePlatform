@@ -12,7 +12,6 @@ return new class extends Migration
     {
         Schema::create('activities', function (Blueprint $table) {
             $table->uuid('id')->primary();
-            // The same event never creates two feed entries.
             $table->uuid('event_id')->unique();
             $table->uuid('user_id');
             $table->string('type', 30);

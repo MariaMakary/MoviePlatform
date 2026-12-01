@@ -11,13 +11,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-/**
- * Scores movies for a user from their taste profile (1244) and keeps their best 20 in `recommendations`.
- *
- * Candidates: Catalog's most popular movies in the user's top 3 genres, and movies similar to their 5 best-rated ones,
- * never a movie they have already seen. Raw score = genre match × 3 + people match × 2 + similar bonus 2 +
- * vote_average × 0.5, each match being 0–1, then divided by the highest possible raw score (12) so it fits 0–1.
- */
 class RecommendationService
 {
     public const KEEP = 20;
@@ -32,24 +25,20 @@ class RecommendationService
 
     private const MAX_RAW_SCORE = self::GENRE_FACTOR + self::PEOPLE_FACTOR + self::SIMILAR_BONUS + 10 * self::VOTE_FACTOR;
 
-    /** Favorite genres count as if the user had rated three movies of them 4 (task 1244). */
     private const FAVORITE_GENRE_BONUS = 3;
 
     private const TOP_GENRES = 3;
 
     private const BEST_RATED = 5;
 
-    /** Only movies the user really liked bring similar movies. */
     private const LIKED_SCORE = 4;
 
     private const DISCOVER_LIMIT = 50;
 
-    /** People match needs one Catalog call per movie: only the best candidates by the other parts get one. */
     private const PEOPLE_CHECKED = 30;
 
     public function __construct(private CatalogClient $catalog) {}
 
-    /** The user's stored recommendations, best first. */
     public function stored(string $userId): Collection
     {
         return Recommendation::forUser($userId)->orderByDesc('score')->orderBy('movie_id')->get();
@@ -76,11 +65,6 @@ class RecommendationService
         });
     }
 
-    /**
-     * Scores, saves and returns the user's best 20. A user without a taste profile gets none.
-     *
-     * @throws \MoviePlatform\Common\Exceptions\ServiceUnavailable (the stored results are then left as they were)
-     */
     public function recompute(string $userId): Collection
     {
         $profile = UserTasteProfile::where('user_id', $userId)->first();
@@ -91,7 +75,6 @@ class RecommendationService
 
             if ($best !== []) {
                 Recommendation::upsert(
-                    // Eloquent adds the uuid id of new rows; an existing row keeps its id.
                     array_map(fn (array $pick) => [
                         'user_id' => $userId, 'movie_id' => $pick['movie_id'], 'score' => $pick['score'], 'reason' => $pick['reason'],
                         'created_at' => $now, 'updated_at' => $now,
@@ -107,7 +90,6 @@ class RecommendationService
         return $this->stored($userId);
     }
 
-    /** @return array<int, array{movie_id: string, score: float, reason: string}> */
     private function best(UserTasteProfile $profile): array
     {
         $genreWeights = $this->genreWeightsWithFavorites($profile);
@@ -150,7 +132,6 @@ class RecommendationService
         ], array_slice($candidates, 0, self::KEEP));
     }
 
-    /** Genre id => weight, favorites included, highest first. */
     private function genreWeightsWithFavorites(UserTasteProfile $profile): array
     {
         $weights = $profile->genre_weights;
@@ -164,7 +145,6 @@ class RecommendationService
         return $weights;
     }
 
-    /** The user's 5 best-rated movies scored 4 or 5, best first: movie id => score. */
     private function likedMovies(array $seen): array
     {
         $rated = array_filter($seen, fn ($score) => $score !== null && $score >= self::LIKED_SCORE);
@@ -173,7 +153,6 @@ class RecommendationService
         return array_slice($rated, 0, self::BEST_RATED, true);
     }
 
-    /** Movie id => {card, similar_to}, without the movies the user has seen. */
     private function candidates(array $topGenres, array $liked, array $seen): array
     {
         $candidates = [];
@@ -202,7 +181,6 @@ class RecommendationService
         return array_values($candidates);
     }
 
-    /** Adds people match × 2 to the best candidates (one Catalog call each). */
     private function addPeopleMatch(array &$candidates, array $peopleWeights): void
     {
         $positive = array_filter($peopleWeights, fn ($weight) => $weight > 0);
@@ -212,7 +190,6 @@ class RecommendationService
         }
 
         arsort($positive);
-        // Matching the user's 3 favorite people counts as a full match.
         $peopleTotal = array_sum(array_slice($positive, 0, 3));
 
         usort($candidates, fn ($a, $b) => $b['raw'] <=> $a['raw']);

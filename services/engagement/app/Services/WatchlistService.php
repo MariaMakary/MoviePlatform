@@ -12,7 +12,6 @@ class WatchlistService
         return WatchlistItem::ownedBy($userId)->latest()->orderByDesc('id');
     }
 
-    // createOrFirst relies on the unique key, so two clicks at the same time still give one row.
     public function add(string $userId, string $movieId): WatchlistItem
     {
         return WatchlistItem::createOrFirst(['user_id' => $userId, 'movie_id' => $movieId]);

@@ -4,7 +4,6 @@ namespace App\Http\Requests;
 
 class CalendarEventRequest
 {
-    // Laravel's url rule lets a trailing line break through, and the ICS URL line is not escaped (a URI, not TEXT).
     private const NO_CONTROL_CHARACTERS = 'not_regex:/[\x00-\x1F\x7F]/';
 
     public static function rules(): array

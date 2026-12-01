@@ -64,7 +64,6 @@ abstract class BaseClient
         ]], multipart: true);
     }
 
-    /** POST that answers with a file instead of JSON (e.g. an .ics): returns the raw body. Errors as for `post`. */
     protected function postForFile(string $path, array $data = []): string
     {
         return $this->respond('POST', $path, ['json' => $data])->body();
@@ -77,7 +76,6 @@ abstract class BaseClient
         return $response->status() === 204 ? null : $response->json();
     }
 
-    /** Sends the request and returns a successful (or accepted) response; throws for everything else. */
     private function respond(string $method, string $path, array $options, bool $retry = false, array $accept = [], bool $multipart = false, bool $skipIfDown = true): Response
     {
         if ($skipIfDown && $this->outages()->isDown($this->service)) {
@@ -100,13 +98,10 @@ abstract class BaseClient
             );
         }
 
-        // Rate limited (e.g. Identity's login): shown on the form like a validation error.
         if ($response->status() === 429) {
             throw ValidationException::withMessages(['form' => [$response->json('message') ?? 'Too many attempts. Try again later.']]);
         }
 
-        // The service answered, so it is up: only this call failed (e.g. Intelligence's 503 when the weather API is
-        // down). Its other endpoints are still tried in this request.
         if ($response->serverError()) {
             Log::warning("{$this->name()} service error", ['method' => $method, 'path' => $path, 'status' => $response->status()]);
 
@@ -138,7 +133,6 @@ abstract class BaseClient
         return $request;
     }
 
-    /** No connection or a timeout: the service is down, so it is skipped for the rest of this request. */
     private function unavailable(string $method, string $path, ConnectionException $previous): ServiceUnavailable
     {
         if ($this->outages()->markDown($this->service)) {

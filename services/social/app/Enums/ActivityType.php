@@ -2,7 +2,6 @@
 
 namespace App\Enums;
 
-/** What a feed entry is about (activities.type). */
 enum ActivityType: string
 {
     case Rating = 'rating';
@@ -10,7 +9,6 @@ enum ActivityType: string
     case Watched = 'watched';
     case List = 'list';
 
-    /** The privacy setting (privacy_settings column) that shows or hides this type to other users. */
     public function privacyField(): string
     {
         return match ($this) {

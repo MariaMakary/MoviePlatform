@@ -9,11 +9,6 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
-/**
- * "4.2 from 18 KAIA members" in the movie page header (1340), shown apart from TMDB's rating. Reloads after the user
- * rates (RateMovie dispatches `movie-rated`). No ratings yet, or Engagement down: nothing here; the "Your rating" box
- * shows the notice.
- */
 class RatingSummary extends Component
 {
     use WithServiceFallback;
@@ -31,7 +26,6 @@ class RatingSummary extends Component
     #[On('movie-rated')]
     public function rated(string $movieId): void
     {
-        // Rendering again loads the new average.
     }
 
     public function placeholder(): string

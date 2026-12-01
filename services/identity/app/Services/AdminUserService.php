@@ -16,7 +16,6 @@ class AdminUserService
 {
     public function __construct(private Outbox $outbox, private ProfileService $profiles) {}
 
-    /** Every user, blocked ones and admins included, newest first; $query matches any part of the name or email. */
     public function list(?string $query): Builder
     {
         $users = User::query()->latest()->orderByDesc('id');
@@ -54,7 +53,6 @@ class AdminUserService
         });
     }
 
-    /** Deletes the account, its favorite genres (cascade), a pending password reset and its uploaded avatar file. */
     public function delete(JwtUser $admin, string $id): void
     {
         $this->ensureNotSelf($admin, $id, 'You cannot delete your own account.');
@@ -69,7 +67,6 @@ class AdminUserService
             return $user;
         });
 
-        // After the commit: a rolled back delete keeps its avatar.
         $this->profiles->deleteAvatarFile($user->avatar);
     }
 

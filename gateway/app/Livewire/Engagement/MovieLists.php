@@ -10,11 +10,6 @@ use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
-/**
- * "In lists" on the movie page (task 1328, mockup movie-desktop.jpg): the public lists containing the movie, each
- * linking to /lists/{id}. No list: the block is hidden (section state rule). Engagement down: the notice in this block
- * only. Catalog down: the lists still show, without posters.
- */
 class MovieLists extends Component
 {
     use LoadsListPosters;

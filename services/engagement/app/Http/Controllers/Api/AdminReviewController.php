@@ -11,7 +11,6 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use MoviePlatform\Common\Http\Resources\PaginatedCollection;
 
-/** Review moderation (admin only: jwt + admin middleware on the routes). */
 class AdminReviewController extends Controller
 {
     public function __construct(private ReviewService $reviews) {}

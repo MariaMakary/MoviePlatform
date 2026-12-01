@@ -14,10 +14,6 @@ use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
-/**
- * "Mark as watched" for one movie, with a date picked in a modal. Grids pass `watched-at` and `checked`
- * (loaded for the whole grid with one call); without them, the button loads its own state (the movie page).
- */
 class MarkWatchedButton extends Component
 {
     use RedirectsGuestsToLogin;
@@ -26,7 +22,6 @@ class MarkWatchedButton extends Component
     #[Locked]
     public string $movieId;
 
-    /** Latest watched_at (UTC), null when never watched. */
     public ?string $watchedAt = null;
 
     public bool $checked = false;
@@ -34,11 +29,9 @@ class MarkWatchedButton extends Component
     #[Locked]
     public bool $compact = false;
 
-    /** The movie page's action row (1340): 48 px tall, only the icon on phones (the bottom bar). */
     #[Locked]
     public bool $inBar = false;
 
-    /** The day picked in the modal, in the display timezone (Y-m-d). */
     public string $date = '';
 
     public ?string $error = null;
@@ -126,7 +119,6 @@ class MarkWatchedButton extends Component
         return CarbonImmutable::now(DisplayTime::timezone())->toDateString();
     }
 
-    // Today means now; an earlier day is stored at noon, so it shows the same day in any timezone nearby.
     private function watchedAtFor(string $date): ?string
     {
         return $date === $this->today() ? null : DisplayTime::toService($date.' 12:00');

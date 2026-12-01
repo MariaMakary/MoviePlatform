@@ -76,7 +76,6 @@ class PrivacyApiTest extends TestCase
         $this->json('GET', '/api/privacy', [], $this->auth())
             ->seeJsonEquals(['data' => ['user_id' => self::ME, ...$settings]]);
 
-        // Saving again updates the same row.
         $this->json('PUT', '/api/privacy', self::ALL_SHOWN, $this->auth())->seeStatusCode(200);
         $this->assertSame(1, PrivacySetting::where('user_id', self::ME)->count());
         $this->assertTrue(PrivacySetting::find(self::ME)->show_reviews);

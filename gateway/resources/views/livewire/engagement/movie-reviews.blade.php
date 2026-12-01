@@ -13,7 +13,6 @@
             <p role="alert" class="text-sm text-neon-rose">{{ $error }}</p>
         @endif
 
-        {{-- Writing: only for a logged-in user without a review of this movie --}}
         @if (! $user)
             <p class="rounded-2xl border border-dashed border-line-strong px-4 py-3 text-sm text-muted">
                 <button type="button" wire:click="logIn" wire:loading.attr="disabled" wire:target="logIn" class="font-semibold text-cerulean-light hover:underline">Log in</button> to write a review.
@@ -35,7 +34,6 @@
         @endif
 
         @php
-            // Your own review first, then the others (without repeating yours).
             $shown = $mine ? [$mine, ...array_filter($reviews, fn ($review) => $review['id'] !== $mine['id'])] : $reviews;
         @endphp
 

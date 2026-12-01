@@ -9,13 +9,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
-/**
- * Turns Engagement events into feed entries (docs/events.md). Runs inside the event consumer's transaction, which also
- * makes an event that arrives twice run once; activities.event_id UNIQUE is the second guard.
- */
 class ActivityService
 {
-    /** How much of a review the feed shows. */
     public const EXCERPT_LENGTH = 280;
 
     public const ACTIVE_DAYS = 7;
@@ -36,7 +31,6 @@ class ActivityService
         };
     }
 
-    /** GET /api/feed: what the people $userId follows did, newest first, as their privacy allows. */
     public function feedFor(string $userId): Builder
     {
         return Activity::allowedByPrivacy()
@@ -45,7 +39,6 @@ class ActivityService
             ->newestFirst();
     }
 
-    /** GET /api/users/{id}/activity: the user sees all of their own; anyone else what their privacy allows. */
     public function ofUser(string $userId, ?string $viewerId): Builder
     {
         $query = $viewerId === $userId ? Activity::query() : Activity::allowedByPrivacy();
@@ -71,13 +64,11 @@ class ActivityService
             ->all();
     }
 
-    /** Feed entries about a movie that left Catalog go with it (MovieDeleted). */
     public function removeMovie(string $movieId): void
     {
         Activity::where('movie_id', $movieId)->delete();
     }
 
-    // A changed rating updates its entry and moves it to the top, instead of adding one per change.
     private function rated(array $data, string $eventId, Carbon $at): void
     {
         $existing = $this->find(ActivityType::Rating, $data['rating_id']);
@@ -96,7 +87,6 @@ class ActivityService
         $this->create(ActivityType::Review, $eventId, $data['user_id'], $data['review_id'], $data['movie_id'], ['excerpt' => $this->excerpt($data['body'])], $at);
     }
 
-    // An edited review keeps its place in the feed, with the new text.
     private function reviewUpdated(array $data, string $eventId, Carbon $at): void
     {
         $existing = $this->find(ActivityType::Review, $data['review_id']);
@@ -110,7 +100,6 @@ class ActivityService
         $this->reviewCreated($data, $eventId, $at);
     }
 
-    // Private lists never reach the feed.
     private function listCreated(array $data, string $eventId, Carbon $at): void
     {
         if (($data['is_public'] ?? false) === true) {

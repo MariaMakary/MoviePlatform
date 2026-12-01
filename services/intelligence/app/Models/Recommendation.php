@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
-/** One of a user's best movies to watch next, with its score (0–1) and why it was picked. */
 class Recommendation extends Model
 {
     use HasUuids;

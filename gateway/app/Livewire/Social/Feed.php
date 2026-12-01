@@ -12,7 +12,6 @@ use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
-/** /feed: what the people you follow rated, reviewed, watched and listed. One Identity and one Catalog call per page. */
 #[Title('Feed')]
 class Feed extends Component
 {
@@ -42,7 +41,6 @@ class Feed extends Component
         ]);
     }
 
-    /** Author id => {name, avatar}. Identity down: the entries still show, without names. */
     private function authors(IdentityClient $identity, array $ids): array
     {
         try {
@@ -54,7 +52,6 @@ class Feed extends Component
         return array_column($users, null, 'id');
     }
 
-    /** Movie id => card. Catalog down: the entries still show, without titles and posters. */
     private function movies(CatalogClient $catalog, array $ids): array
     {
         return array_column($this->fromService('movies', fn () => $catalog->movies(array_values(array_unique($ids))), []), null, 'id');

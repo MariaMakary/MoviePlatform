@@ -5,11 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * What a user likes, built from their events (task 1244):
- * genre_weights / people_weights {catalog id: weight}, seen_movie_ids {movie_id: last score, or null if only watched},
- * favorite_genre_ids [catalog genre id], replaced as a whole by UserGenresUpdated.
- */
 class UserTasteProfile extends Model
 {
     use HasUuids;

@@ -37,7 +37,6 @@
         @else
             <ul class="space-y-3">
                 @foreach ($activity as $entry)
-                    {{-- Every entry is this user's: the profile's Identity answer is their author card. --}}
                     <x-activity-card :entry="$entry" :author="$user"
                                      :movie="$entry['movie_id'] ? ($movies[$entry['movie_id']] ?? null) : null"
                                      wire:key="activity-{{ $entry['id'] }}" />

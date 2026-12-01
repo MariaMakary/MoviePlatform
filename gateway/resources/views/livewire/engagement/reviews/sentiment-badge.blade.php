@@ -1,4 +1,3 @@
-{{-- A review's sentiment from Intelligence ($label: positive, neutral, negative or null). Nothing until it is analyzed. --}}
 @php
     $badge = [
         'positive' => ['Positive', 'bg-cerulean/15 text-cerulean-light ring-cerulean/30'],

@@ -9,8 +9,6 @@ trait SignsIn
 {
     use WithServiceFallback;
 
-    /** $next: a route to go to instead of the page the user came from (e.g. the genre picker after registration). */
-    /** True when the user is now logged in. */
     protected function signIn(callable $call, string $greeting, ?string $next = null): bool
     {
         $this->unavailable = [];

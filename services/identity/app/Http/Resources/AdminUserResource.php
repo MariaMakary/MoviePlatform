@@ -4,7 +4,6 @@ namespace App\Http\Resources;
 
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** A user as admins see them (user management, 1271): with email, role and blocked status. Admins only. */
 class AdminUserResource extends JsonResource
 {
     public function toArray($request): array

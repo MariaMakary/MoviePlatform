@@ -9,7 +9,6 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('activities', function (Blueprint $table) {
-            // Set by user.blocked, cleared by user.unblocked: a blocked user's activity is hidden everywhere.
             $table->boolean('author_blocked')->default(false);
         });
     }

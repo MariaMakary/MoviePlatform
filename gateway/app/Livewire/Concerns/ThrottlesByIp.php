@@ -4,10 +4,8 @@ namespace App\Livewire\Concerns;
 
 use Illuminate\Support\Facades\RateLimiter;
 
-/** Per-IP limit for a public form, with the limits in config/throttle.php. */
 trait ThrottlesByIp
 {
-    /** Counts this attempt; when over the limit, shows the error on the form and returns true. */
     protected function tooManyAttempts(string $action): bool
     {
         $limit = config("throttle.$action");
@@ -24,7 +22,6 @@ trait ThrottlesByIp
         return false;
     }
 
-    /** After a successful login: only failed attempts count, so a class sharing one Wi-Fi IP is not locked out. */
     protected function clearAttempts(string $action): void
     {
         RateLimiter::clear($this->throttleKey($action));

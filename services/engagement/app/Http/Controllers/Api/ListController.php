@@ -39,7 +39,6 @@ class ListController extends Controller
         return PaginatedCollection::fromQuery($this->lists->publicLists($data['q'] ?? null), PublicListResource::class, $request);
     }
 
-    /** GET /api/movies/{id}/lists: the public lists containing a movie, same cards as the browse page (task 1328). */
     public function forMovie(Request $request, string $id): PaginatedCollection
     {
         $request->merge(['movie_id' => $id]);

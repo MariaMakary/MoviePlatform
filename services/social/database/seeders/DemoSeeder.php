@@ -12,12 +12,6 @@ use MoviePlatform\Common\MovieNights\MovieNightStatus;
 use MoviePlatform\Common\MovieNights\ParticipantStatus;
 use MoviePlatform\Common\Seeding\DemoData;
 
-/**
- * The demo users' follows, privacy settings, movie night, chat and activity feed of seeds/demo.json (task 1289).
- * The feed is built by replaying Engagement's events through ActivityService, exactly as the consumer does.
- * Running it again replaces only the demo rows: a real user's follows, votes, participations and messages around the
- * demo users stay. Never in production.
- */
 class DemoSeeder extends Seeder
 {
     public function __construct(private ActivityService $activities) {}
@@ -47,7 +41,6 @@ class DemoSeeder extends Seeder
             }
 
             foreach ($demo['rooms'] as $room) {
-                // One room per movie: reuse it when someone already chatted about this movie.
                 $roomId = DB::table('rooms')->where('movie_id', $movie($room['movie']))->value('id');
                 if ($roomId === null) {
                     $roomId = $room['id'];
@@ -99,7 +92,6 @@ class DemoSeeder extends Seeder
             'description' => $night['description'], 'scheduled_at' => $at($night['scheduled_at']), 'location' => $night['location'],
             'status' => MovieNightStatus::from($night['status'])->value, 'created_at' => $created, 'updated_at' => $created]);
 
-        // The host takes part like in MovieNightService::create.
         $participants = [['user' => $night['host'], 'status' => ParticipantStatus::Accepted->value], ...$night['participants']];
         foreach ($participants as $row) {
             $status = ParticipantStatus::from($row['status']);
@@ -118,7 +110,6 @@ class DemoSeeder extends Seeder
         }
     }
 
-    /** Engagement's events for the demo data, oldest first: [event, data, occurred_at]. */
     private function events(DemoData $demo, callable $user, callable $movie): array
     {
         $events = [];

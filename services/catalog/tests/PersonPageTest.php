@@ -82,7 +82,6 @@ class PersonPageTest extends TestCase
         $this->assertSame('1970-07-30', $data['birthday']);
         $this->assertSame('Directing', $data['known_for']);
 
-        // Acting: newest first, TV shows left out; directing: crew jobs other than Director left out.
         $this->assertSame(['Acted New', 'Acted Old'], array_column($data['filmography']['acting'], 'title'));
         $this->assertSame([$genre->name], $data['filmography']['acting'][1]['genres']);
         $this->assertSame([$existing->id], array_column($data['filmography']['directing'], 'id'));

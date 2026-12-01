@@ -1,5 +1,3 @@
-# Starts the infrastructure and the apps in one terminal (task 1349). Ctrl+C stops the apps; the containers keep running.
-# Run from the repository root: .\dev.ps1   or   .\dev.ps1 -Only gateway,identity
 param([string[]]$Only)
 
 $ErrorActionPreference = 'Stop'

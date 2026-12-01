@@ -36,7 +36,6 @@
                     @endphp
                     <li wire:key="list-{{ $list['id'] }}" class="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface-1 transition hover:border-cerulean/60">
                         <a href="{{ route('lists.show', $list['id']) }}" class="group flex flex-1 flex-col focus-visible:ring-2 focus-visible:ring-cerulean focus-visible:outline-none">
-                            {{-- The first 4 posters; an empty tile when the list is shorter or Catalog is down --}}
                             <div class="grid grid-cols-4 gap-px bg-surface-1" aria-hidden="true">
                                 @foreach ($collage as $movieId)
                                     <div class="aspect-2/3 bg-jet">
@@ -56,7 +55,6 @@
                             </div>
                         </a>
 
-                        {{-- Outside the card link: a link cannot hold another link. --}}
                         <div class="flex items-center gap-2 border-t border-line px-4 py-3">
                             <x-avatar :name="$ownerName" :src="$owner['avatar'] ?? null" size="xs" />
                             @if ($owner)

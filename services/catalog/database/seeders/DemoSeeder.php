@@ -8,12 +8,6 @@ use Illuminate\Support\Facades\DB;
 use MoviePlatform\Common\Seeding\DemoData;
 use RuntimeException;
 
-/**
- * The genres and movies of seeds/demo.json (task 1289), with fixed ids that the other services point at.
- * Each has its real tmdb_id and synced_at null, so opening a movie page syncs the poster, cast and trailer from TMDB.
- * Running it again updates the same rows, except a movie already synced from TMDB, which is left as it is.
- * Never in production.
- */
 class DemoSeeder extends Seeder
 {
     public function run(): void
@@ -63,7 +57,6 @@ class DemoSeeder extends Seeder
         }
     }
 
-    /** A TMDB sync may already have saved this genre or movie under another id: the other services would not find it. */
     private function refuseOtherRow(string $table, string $id, array $match, string $name): void
     {
         if (DB::table($table)->where($match)->where('id', '<>', $id)->exists()) {

@@ -11,7 +11,6 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
-/** /users/{id}/followers and /users/{id}/following: one Social page of ids, then one Identity call for the names. */
 class FollowList extends Component
 {
     use LoadsFollowStatus;
@@ -22,7 +21,6 @@ class FollowList extends Component
     #[Locked]
     public string $id;
 
-    /** followers | following, from the route name. */
     #[Locked]
     public string $type;
 

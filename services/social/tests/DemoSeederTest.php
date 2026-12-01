@@ -34,7 +34,6 @@ class DemoSeederTest extends TestCase
         $this->assertSame(2, DB::table('votes')->where('movie_night_id', self::NIGHT)->count());
         $this->assertSame(3, DB::table('messages')->where('id', 'like', '0193a7e3-de00-%')->count());
 
-        // 12 watches + 12 ratings + 4 reviews + 2 public lists: the private list never reaches the feed.
         $this->assertSame(30, Activity::where('user_id', 'like', '0193a7c0-de00-%')->count());
         $this->assertSame(0, Activity::where('subject_id', '0193a7d2-de00-7aaa-8bbb-000000000003')->count());
     }

@@ -170,7 +170,6 @@ class RoomApiTest extends TestCase
 
     public function test_rooms_are_listed_latest_message_first_and_paginated(): void
     {
-        // The list has every room: start from an empty table inside the test's transaction (rolled back after).
         DB::table('rooms')->delete();
 
         $quiet = $this->room(self::ARRIVAL, 'Arrival');

@@ -8,7 +8,6 @@
         'down' => 'border-neon-rose/45 text-neon-rose',
         'neutral' => 'border-line text-muted',
     ];
-    // A dot in the pill's colour: always for "live", on request for the others (e.g. Up / Degraded / Down).
     $dot ??= $tone === 'live';
 @endphp
 

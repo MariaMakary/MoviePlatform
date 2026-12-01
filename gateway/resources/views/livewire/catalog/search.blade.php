@@ -1,7 +1,6 @@
 <div class="space-y-6">
     <h1 class="text-2xl font-bold tracking-tight text-fg">Search movies</h1>
 
-    {{-- Filters: every change updates the results and the URL --}}
     <div class="grid gap-3 rounded-2xl border border-line bg-surface-1 p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr]">
         <div>
             <label for="search-q" class="block text-sm font-medium text-fg">Title</label>

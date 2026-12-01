@@ -19,7 +19,6 @@ class Dashboard extends Component
 {
     use WithServiceFallback;
 
-    /** Engagement's sentiment keys: label and slice colour (a theme token), each sentiment its own colour (1347). */
     private const SENTIMENTS = [
         'positive' => ['Positive', 'success'],
         'neutral' => ['Neutral', 'cerulean-light'],

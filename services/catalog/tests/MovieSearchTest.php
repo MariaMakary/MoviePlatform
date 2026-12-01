@@ -13,7 +13,6 @@ class MovieSearchTest extends TestCase
 {
     use DatabaseTransactions;
 
-    // A made-up word, so the movies already in the local catalog-db never match.
     private const WORD = 'Zorblaxian';
 
     private const TMDB_GENRE = 990201;

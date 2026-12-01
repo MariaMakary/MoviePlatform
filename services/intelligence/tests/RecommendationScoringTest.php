@@ -27,13 +27,10 @@ class RecommendationScoringTest extends TestCase
 
     private const NOLAN = '0193a7b5-4444-7aaa-8bbb-000000000002';
 
-    /** Movie cards Catalog knows, by id. */
     private array $cards = [];
 
-    /** Catalog movie id => similar movie ids. */
     private array $similar = [];
 
-    /** Catalog movie id => people ids (cast + directors). */
     private array $people = [];
 
     private bool $catalogDown = false;
@@ -72,7 +69,6 @@ class RecommendationScoringTest extends TestCase
         $this->cards[$id] = ['id' => $id, 'title' => $title, 'poster_url' => null, 'year' => 2020, 'release_date' => '2020-01-01', 'vote_average' => $vote, 'genres' => $genres];
     }
 
-    // Catalog's discover: cards in any of the genre ids, without the excluded ones, in insertion order (= popularity).
     private function discover(array $query): array
     {
         $names = array_map(fn ($id) => [self::SCI_FI => 'Science Fiction', self::COMEDY => 'Comedy', self::HORROR => 'Horror'][$id] ?? null, explode(',', $query['genre_ids'] ?? ''));
@@ -162,11 +158,9 @@ class RecommendationScoringTest extends TestCase
 
     public function test_the_score_follows_the_formula_and_fits_0_to_1(): void
     {
-        // Full genre match (3) + full people match (2) + similar (2) + 10 × 0.5 (5) = 12 = the highest raw score.
         $this->card($this->id(1), 'Perfect', ['Science Fiction'], 10.0);
         $this->similar[self::INCEPTION] = [$this->id(1)];
         $this->people[$this->id(1)] = [self::NOLAN];
-        // Only genre: 3 + vote 5.0 × 0.5 = 5.5 → 0.4583.
         $this->card($this->id(2), 'Only genre', ['Science Fiction'], 5.0);
         $this->profile([
             'genre_weights' => [self::SCI_FI => 2], 'people_weights' => [self::NOLAN => 2], 'seen_movie_ids' => [self::INCEPTION => 5],

@@ -11,7 +11,6 @@ class CalendarTest extends TestCase
         return $this->response->getContent();
     }
 
-    /** Joins folded lines back (RFC 5545 3.1) so assertions can read whole properties. */
     private function unfold(string $ics): string
     {
         return str_replace("\r\n ", '', $ics);
@@ -49,7 +48,6 @@ class CalendarTest extends TestCase
             'start' => '2026-11-03T18:00:00Z',
         ]);
 
-        // Single quotes: every backslash below is a literal backslash in the file.
         $this->assertStringContainsString("\r\n".'SUMMARY:Dune\, Part Two\; IMAX'."\r\n", $ics);
         $this->assertStringContainsString("\r\n".'DESCRIPTION:Bring snacks\nSeats: A1\, A2\nPath C:\\\\movies'."\r\n", $ics);
         $this->assertStringContainsString("\r\n".'LOCATION:Cinema City\; Beirut\, Lebanon'."\r\n", $ics);

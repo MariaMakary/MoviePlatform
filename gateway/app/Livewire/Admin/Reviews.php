@@ -16,10 +16,6 @@ use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
-/**
- * /admin/reviews: review moderation (1189), on Engagement's admin endpoints (1188). One Identity and one Catalog
- * bulk lookup per page for the authors' names and the movie titles.
- */
 #[Layout('layouts.admin')]
 #[Title('Reviews · Admin')]
 class Reviews extends Component
@@ -49,7 +45,6 @@ class Reviews extends Component
     #[Url(except: 1)]
     public int $page = 1;
 
-    /** The action waiting for confirmation in the modal: hide, unhide or delete, on $pendingId. */
     #[Locked]
     public ?string $pendingAction = null;
 
@@ -60,7 +55,6 @@ class Reviews extends Component
 
     public ?string $error = null;
 
-    // A new filter starts again from the first page.
     public function updated(string $property): void
     {
         if (in_array($property, ['sentiment', 'movie', 'status'], true)) {
@@ -145,7 +139,6 @@ class Reviews extends Component
         ]);
     }
 
-    /** Only known values reach Engagement: a hand-edited URL (?sentiment=angry) is treated as no filter. */
     private function filters(): array
     {
         return [
@@ -155,7 +148,6 @@ class Reviews extends Component
         ];
     }
 
-    /** Id => item from a bulk lookup. Identity or Catalog down: the table still shows, without names or titles. */
     private function lookup(string $key, callable $call): array
     {
         if ($this->isUnavailable('reviews')) {
