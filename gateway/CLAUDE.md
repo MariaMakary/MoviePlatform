@@ -138,6 +138,9 @@ resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js
   - **While loading**, a placeholder the same size as the content (no shimmer with reduced motion).
 - Blade directives such as `@js()` are not compiled inside a component tag's attributes (`<x-button wire:click="…">`):
   the browser gets the raw text. Pass a string to JavaScript there with `{{ \Illuminate\Support\Js::from($value) }}`.
+- A Livewire component's view has **one root element**, never a root-level `@if`/`@else` with two roots: Livewire wraps
+  the `@if` in comment markers and its morph then nests a second copy after an update. Wrap the branches in one
+  `<div>` (`class="contents"` keeps the layout).
 - **Colors** (Cinema dark, task 1342): only the theme tokens in `resources/css/app.css`, never raw greys
   (`text-gray-400`), `white/5`, `white/10` or new hex values. Swatches are on `/dev/components`.
 
