@@ -82,7 +82,7 @@
                                 </a>
                                 @if ($upcoming)
                                     <livewire:intelligence.add-to-calendar :title="'Release: '.$movie['title']" :start="$movie['release_date']" :all-day="true"
-                                        :description="$movie['overview']" :url="route('movies.show', $movie['id'])" :key="'calendar-'.$movie['id']" />
+                                        :description="$movie['overview']" :url="route('movies.show', $movie['id'])" :drop-up="true" :key="'calendar-'.$movie['id']" />
                                 @endif
                             </div>
                         </div>

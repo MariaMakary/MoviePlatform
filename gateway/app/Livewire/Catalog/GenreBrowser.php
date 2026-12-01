@@ -10,7 +10,7 @@ use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
-class GenreBrowser extends Component
+class GenreBrowser extends Component 
 {
     use LoadsWatchlistState;
     use WithServiceFallback;

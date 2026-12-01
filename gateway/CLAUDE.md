@@ -197,8 +197,7 @@ resources/js/                  Echo (Reverb), Leaflet, Chart.js (admin-charts.js
   (`livewire:social.follow-button`: Follow is `secondary`, Following `ghost`).
 - **Home** (1338, `App\Livewire\Home`): the featured movie is the first Popular movie with a backdrop (up to 3
   Catalog detail calls, once per visit); "Up next" (`App\Livewire\Social\UpNext`, members only, lazy) shows the next
-  night you're going to and the latest invitation, an empty state only to members who were never in a movie night,
-  and nothing to members with past nights but none planned.
+  night you're going to and the latest invitation, and nothing at all when there is neither (no empty state).
 - **Add to calendar:** `<livewire:intelligence.add-to-calendar>` takes the event's fields: `title`, `start` (a
   service's UTC date-time, or a `Y-m-d` date with `:all-day="true"`), and optional `description`, `location` and `url`
   (`docs/api/intelligence.md`, "Calendar"). It offers an `.ics` download and a Google Calendar link through
