@@ -12,7 +12,11 @@
     </button>
 
     <div x-show="open" x-cloak x-transition role="menu"
-         class="absolute top-full left-0 z-20 mt-2 w-48 overflow-hidden rounded-lg bg-surface-2 py-1 shadow-xl ring-1 ring-line">
+         @class([
+             'absolute left-0 z-20 w-48 overflow-hidden rounded-lg bg-surface-2 py-1 shadow-xl ring-1 ring-line',
+             'bottom-full mb-2' => $dropUp,
+             'top-full mt-2' => ! $dropUp,
+         ])>
         <button type="button" role="menuitem" wire:click="download" x-on:click="open = false" wire:loading.attr="disabled"
                 class="block w-full px-4 py-2 text-left text-sm text-fg hover:bg-surface-1 disabled:opacity-50">
             Download .ics

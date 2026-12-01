@@ -5,21 +5,15 @@
 @endphp
 
 <div>
-    @if ($this->isUnavailable('nights') || $next || $invitation || $firstTime)
+    @if ($this->isUnavailable('nights') || $next || $invitation)
         <section aria-labelledby="up-next-title" class="space-y-4">
             <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <h2 id="up-next-title" class="text-2xl font-bold text-fg sm:text-3xl">Up next</h2>
-                @unless ($firstTime)
-                    <a href="{{ route('movie-nights.index') }}" class="inline-flex min-h-11 items-center text-[15px] font-semibold text-cerulean-light hover:underline">All movie nights</a>
-                @endunless
+                <a href="{{ route('movie-nights.index') }}" class="inline-flex min-h-11 items-center text-[15px] font-semibold text-cerulean-light hover:underline">All movie nights</a>
             </div>
 
             @if ($this->isUnavailable('nights'))
                 <x-service-unavailable :service="$unavailable['nights']" :retry="true" compact />
-            @elseif ($firstTime)
-                <x-empty-state title="No movie nights planned" description="Pick a date, invite friends and vote on what to watch together.">
-                    <x-button :href="route('movie-nights.create')" variant="secondary">Plan a movie night</x-button>
-                </x-empty-state>
             @else
                 @if ($answerError)
                     <p role="alert" class="text-sm text-neon-rose">{{ $answerError }}</p>

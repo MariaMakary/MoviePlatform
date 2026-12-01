@@ -47,7 +47,6 @@ class UpNext extends Component
             'invitation' => $invitation,
             'going' => $going->values(),
             'people' => $people,
-            'firstTime' => $result !== null && ($result['meta']['total'] ?? 0) === 0,
         ]);
     }
 

@@ -31,6 +31,8 @@ class AddToCalendar extends Component
 
     public bool $primary = false;
 
+    public bool $dropUp = false;
+
     public ?string $error = null;
 
     public function render(): View
