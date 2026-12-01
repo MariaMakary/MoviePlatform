@@ -12,9 +12,12 @@ import { scrollBehavior } from './motion';
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({ iconUrl, iconRetinaUrl, shadowUrl });
 
-// CARTO's free dark tiles (task 1341), with the attribution they require.
-const TILES = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
+// Esri's Dark Gray Canvas (streets, then labels on top), free without a key. CARTO's dark tiles now need one.
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas';
+const TILES = `${ESRI}/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`;
+const LABELS = `${ESRI}/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}`;
+const TILE_OPTIONS = { maxZoom: 19, maxNativeZoom: 16 };
+const ATTRIBUTION = 'Tiles &copy; <a href="https://www.esri.com">Esri</a>, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 const FALLBACK_ZOOM = 13;
 const USER_ZOOM = 14;
 const CINEMA_ZOOM = 16;
@@ -58,7 +61,8 @@ export function mountCinemaMap(root) {
     const accent = theme.getPropertyValue('--color-neon-rose').trim();
 
     const map = L.map(root.querySelector('[data-map]')).setView(fallback, FALLBACK_ZOOM);
-    L.tileLayer(TILES, { maxZoom: 19, subdomains: 'abcd', attribution: ATTRIBUTION }).addTo(map);
+    L.tileLayer(TILES, { ...TILE_OPTIONS, attribution: ATTRIBUTION }).addTo(map);
+    L.tileLayer(LABELS, TILE_OPTIONS).addTo(map);
 
     const cinemaLayer = L.layerGroup().addTo(map);
     let here = null; // marker of the point cinemas are searched around
@@ -264,16 +268,24 @@ export function mountCinemaMap(root) {
     return map;
 }
 
-// Nominatim answers in about a second; the public Overpass server is often overloaded, so it is only the fallback.
+// Nominatim answers in about a second; the public Overpass server is often overloaded, so it is only the fallback:
+// when Nominatim fails, and when it finds nothing (it misses cinemas mapped as a building or without a name).
 async function findCinemas(center, radius, signal) {
     try {
-        return await nominatim.findCinemas(center, radius, signal);
+        const cinemas = await nominatim.findCinemas(center, radius, signal);
+
+        return cinemas.length ? cinemas : await overpass.findCinemas(center, radius, signal).catch((error) => {
+            signal.throwIfAborted();
+            console.warn('Overpass cinema search failed, keeping the empty Nominatim answer', error);
+
+            return [];
+        });
     } catch (error) {
         signal.throwIfAborted();
         console.warn('Nominatim cinema search failed, trying Overpass', error);
-
-        return overpass.findCinemas(center, radius, signal);
     }
+
+    return overpass.findCinemas(center, radius, signal);
 }
 
 function formatDistance(meters) {
